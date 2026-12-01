@@ -147,6 +147,7 @@
  "UDP 的出口 %s 与出口 IP %s 不同": "UDP exits via %s, different from the exit IP %s",
  "UDP 绕开了代理：映射地址 %s 是本地网络的出口": "UDP bypasses the proxy: mapped address %s is the local network's exit",
  "UDP 缓冲太小": "UDP buffer too small",
+ "UDP（STUN）": "UDP (STUN)",
  "Velum 服务未安装": "The Velum service is not installed",
  "Velum 正在启动，请稍候再试": "Velum is starting; try again in a moment",
  "Velum 目录（安装用户的 %APPDATA%\\Velum）": "Velum directory (the installing user's %APPDATA%\\Velum)",
