@@ -38,6 +38,9 @@ struct Items {
     /// 订阅切换（有多个订阅时显示）：子菜单与各订阅（id → 菜单项）
     profiles_menu: Option<Submenu<Wry>>,
     profiles: HashMap<String, CheckMenuItem<Wry>>,
+    /// 出站模式子菜单与三个选项（rule / global / direct）
+    mode_menu: Option<Submenu<Wry>>,
+    modes: Vec<(&'static str, CheckMenuItem<Wry>)>,
     menu: Option<Menu<Wry>>,
     /// 活跃客户端分区：标题、各行、分隔线；没有客户端时整个分区不显示
     client_head: Option<MenuItem<Wry>>,
@@ -106,6 +109,27 @@ fn profiles_title(profiles: &[Value]) -> String {
         Some(p) => tf("订阅\t{0}", &[&p["name"].as_str().unwrap_or("")]),
         None => t("订阅").into(),
     }
+}
+
+const MODES: [&str; 3] = ["rule", "global", "direct"];
+
+fn mode_label(m: &str) -> &'static str {
+    match m {
+        "global" => t("全局代理"),
+        "direct" => t("全局直连"),
+        _ => t("规则分流"),
+    }
+}
+
+fn route_mode(status: Option<&Value>) -> &str {
+    status
+        .and_then(|s| s["route_mode"].as_str())
+        .filter(|m| !m.is_empty())
+        .unwrap_or("rule")
+}
+
+fn mode_title(m: &str) -> String {
+    tf("出站模式\t{0}", &[&mode_label(m)])
 }
 
 fn bytes(n: f64) -> String {
@@ -180,6 +204,21 @@ fn build(app: &AppHandle, groups: &[Value], profiles: &[Value]) -> tauri::Result
     }
 
     if !groups.is_empty() {
+        let sub = Submenu::with_id(app, "modes", mode_title("rule"), true)?;
+        for m in MODES {
+            let item = CheckMenuItem::with_id(
+                app,
+                format!("mode{SEP}{m}"),
+                mode_label(m),
+                true,
+                m == "rule",
+                None::<&str>,
+            )?;
+            sub.append(&item)?;
+            items.modes.push((m, item));
+        }
+        menu.append(&sub)?;
+        items.mode_menu = Some(sub);
         for g in groups {
             let tag = g["tag"].as_str().unwrap_or("");
             let sub = Submenu::with_id(app, format!("group{SEP}{tag}"), group_title(g), true)?;
@@ -340,6 +379,8 @@ pub fn refresh(app: &AppHandle, status: Option<&Value>, text: &str) {
         members: member_items,
         profiles_menu,
         profiles: profile_items,
+        mode_menu,
+        modes,
         last,
         ..
     } = &mut *it;
@@ -373,6 +414,17 @@ pub fn refresh(app: &AppHandle, status: Option<&Value>, text: &str) {
     if let Some(item) = upgrade {
         put("upgrade".into(), upgrade_text(status), false, &|t, _| {
             let _ = item.set_text(t);
+        });
+    }
+    let mode = route_mode(status);
+    if let Some(sub) = mode_menu {
+        put("modes".into(), mode_title(mode), false, &|t, _| {
+            let _ = sub.set_text(t);
+        });
+    }
+    for (m, item) in modes.iter() {
+        put(format!("mode{SEP}{m}"), String::new(), *m == mode, &|_, c| {
+            let _ = item.set_checked(c);
         });
     }
     if let Some(sub) = profiles_menu {
@@ -697,6 +749,16 @@ pub fn handle(app: &AppHandle, id: &str) {
                 .last
                 .retain(|k, _| !k.starts_with(&format!("prof{SEP}")));
             let _ = velum::call("POST", &format!("/v1/profiles/{id}/activate"), None);
+        }
+        (Some("mode"), Some(mode), None) => {
+            // 同上：勾选由系统先行切换，刷新时写回实际的模式
+            ITEMS
+                .lock()
+                .unwrap()
+                .last
+                .retain(|k, _| !k.starts_with(&format!("mode{SEP}")));
+            let body = serde_json::json!({ "mode": mode }).to_string();
+            let _ = velum::call("PUT", "/v1/rules/mode", Some(&body));
         }
         (Some("test"), Some(group), None) => {
             let body = serde_json::json!({ "group": group }).to_string();

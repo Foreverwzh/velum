@@ -208,3 +208,7 @@
 "重新拉取订阅和规则、检查隧道、测速，再实际访问一次互联网。" = "Fetches the subscription and rules again, checks the tunnel, tests nodes, then actually reaches the internet once.";
 "还没有连接：这是连接后会怎么走（与隧道里的规则相同）" = "Not connected: this is how it would go once connected (same rules as the tunnel)";
 "未知类型 %@" = "Unknown kind %@";
+"出站模式" = "Outbound Mode";
+"规则分流" = "Rule";
+"全局代理" = "Global";
+"全局直连" = "Direct";

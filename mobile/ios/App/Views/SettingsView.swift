@@ -30,6 +30,14 @@ struct SettingsView: View {
                             Label("转换提醒", systemImage: "exclamationmark.triangle")
                         }
                     }
+                    Picker(selection: Binding(get: { model.status?.routeMode ?? "rule" },
+                                              set: { v in Task { await model.setMode(v) } })) {
+                        Text("规则分流").tag("rule")
+                        Text("全局代理").tag("global")
+                        Text("全局直连").tag("direct")
+                    } label: {
+                        Label("出站模式", systemImage: "arrow.triangle.branch")
+                    }
                     Toggle(isOn: Binding(get: { model.status?.domainFirst ?? false },
                                          set: { v in Task { await model.setDomainFirst(v) } })) {
                         Label("域名规则优先", systemImage: "arrow.up.arrow.down")

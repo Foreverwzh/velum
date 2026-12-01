@@ -82,6 +82,9 @@ class Api {
   Future<Json> status() => _call('GET', '/v1/status');
   Future<Json> reload() => _call('POST', '/v1/reload');
   Future<Json> setDomainFirst(bool enabled) => _call('PUT', '/v1/rules/domain-first', {'enabled': enabled});
+
+  /// 出站模式：rule（规则分流）/ global（全局代理，经 GLOBAL 组）/ direct（全局直连）。
+  Future<Json> setMode(String mode) => _call('PUT', '/v1/rules/mode', {'mode': mode});
   Future<Json> update() => _call('POST', '/v1/update');
 
   /// 运行时切换开关（保存到 state.json，不写 config.yaml）：on / off / config。

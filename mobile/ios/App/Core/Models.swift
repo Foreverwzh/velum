@@ -75,6 +75,8 @@ struct Status: Codable, Hashable {
     var wantTun: Bool
     var starting: Bool?
     var domainFirst: Bool?
+    /// 出站模式：rule / global / direct
+    var routeMode: String?
     var warnings: Int
     var lastError: String?
     var groups: [GroupStatus]?
@@ -209,6 +211,7 @@ protocol VelumCore: AnyObject, Sendable {
     func warnings() async throws -> [Warning]
     func setTunnel(on: Bool) async throws -> Status
     func setDomainFirst(_ on: Bool) async throws -> Status
+    func setMode(_ mode: String) async throws -> Status
     func select(group: String, member: String) async throws -> Status
     func test(group: String) async throws -> [String: Int]
     func why(target: String) async throws -> WhyResponse

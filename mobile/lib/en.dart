@@ -1,6 +1,13 @@
 // 中文源文字 → 英文。完整性由 test/i18n_test.dart 保证。
 
 const en = <String, String>{
+  '出站模式': 'Outbound mode',
+  '规则分流': 'Rule',
+  '全局代理': 'Global',
+  '全局直连': 'Direct',
+  '全部经 GLOBAL 策略组，在下方「分流」里换出口': 'Everything goes through the GLOBAL group; change its outbound under Routing below',
+  '全部直连，不经代理': 'Everything connects directly, no proxy',
+  '按订阅的规则分流': "Split traffic by the subscription's rules",
   'URL、域名或 IP，如 www.google.com': 'URL, domain or IP, such as www.google.com',
   'Velum 未运行': 'Velum is not running',
   'Velum 目录': 'Velum directory',

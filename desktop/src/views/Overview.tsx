@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Building2, Gauge, Globe, Network, Split, TriangleAlert, Wifi, Wrench } from "lucide-react";
 import { isRejected } from "./Connections";
-import { api, isWindows, staleDaemon, subscribeConnections, type Connection, type RepairStep, type Status } from "../api";
+import { api, isWindows, staleDaemon, subscribeConnections, type Connection, type RepairStep, type RouteMode, type Status } from "../api";
 import { health } from "../health";
 import { delayOf, leafOf, pathOf, useAction } from "../hooks";
 import type { Go, Refresh } from "../App";
-import { Button, Chain, Latency, Notice, Panel, Section, StatusMark, Tag, chainSteps, cx } from "../components/ui";
+import { Button, Chain, Latency, Notice, Panel, Row, Section, Segmented, StatusMark, Tag, chainSteps, cx } from "../components/ui";
 import { installHelper, SwitchRows } from "../components/TunToggle";
 import { SubscriptionForm } from "../components/SubscriptionForm";
 import { UsageBar, usageOf } from "../components/Usage";
@@ -48,6 +48,7 @@ export default function Overview({ status: s, refresh, go }: { status: Status; r
 
         <Panel>
           <SwitchRows status={s} onDone={refresh} />
+          {hasSub && <ModeRow status={s} refresh={refresh} go={go} />}
         </Panel>
 
         <NetworkLine status={s} />
@@ -72,6 +73,44 @@ export default function Overview({ status: s, refresh, go }: { status: Status; r
 }
 
 const REPAIR_HINT = t("依次清空系统 DNS 缓存、重新检测网络环境、还原残留的系统 DNS、检查其他代理工具的残留、重新拉取订阅并加载（规则集在后台更新）、校正系统代理、节点测速");
+
+const MODES: { value: RouteMode; label: string; hint: string }[] = [
+  { value: "rule", label: t("规则分流"), hint: t("按订阅的规则分流") },
+  { value: "global", label: t("全局代理"), hint: t("全部经 GLOBAL 策略组的出口，在「策略组」里换出口") },
+  { value: "direct", label: t("全局直连"), hint: t("全部直连，不经代理") },
+];
+
+/** 出站模式（同 Clash 的 mode）。本地覆盖（开发直连、hosts）在任何模式下都生效。 */
+function ModeRow({ status: s, refresh, go }: { status: Status; refresh: Refresh; go: Go }) {
+  const [pending, setPending] = useState<RouteMode>();
+  const [err, setErr] = useState<string>();
+  const mode = (s.route_mode || "rule") as RouteMode;
+  const global = s.groups?.find((g) => g.tag === "GLOBAL");
+  const change = async (m: RouteMode) => {
+    setPending(m);
+    setErr(undefined);
+    try {
+      await api.setMode(m);
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      await refresh();
+      setPending(undefined);
+    }
+  };
+  const hint =
+    err ? <span className="text-err">{err}</span>
+    : mode === "global" && global?.selected ? (
+      <button className="text-left hover:text-fg" onClick={() => go("groups", "GLOBAL")}>{t("全部经 {0}，点击换出口", global.selected)}</button>
+    )
+    : MODES.find((m) => m.value === mode)?.hint;
+  return (
+    <Row label={t("出站模式")} hint={hint}>
+      <Segmented label={t("出站模式")} value={mode} pending={pending} onChange={change}
+        options={MODES.map((m) => ({ value: m.value, label: m.label, title: m.hint }))} />
+    </Row>
+  );
+}
 
 function NetworkLine({ status: s }: { status: Status }) {
   const n = s.network;
@@ -144,7 +183,7 @@ function GroupSummary({ status: s, go, busy, onTest }: { status: Status; go: Go;
       actions={
         <>
           <Button size="sm" variant="ghost" icon={Gauge} loading={busy === "test"} onClick={onTest}>{t("测速")}</Button>
-          <Button size="sm" variant="ghost" onClick={() => go("groups")}>{t("全部")}{" "}{selectable.length}{" "}{t("个")}<ArrowRight className="size-3" /></Button>
+          <Button size="sm" variant="ghost" onClick={() => go("groups", "GLOBAL")}>{t("全部")}{" "}{selectable.length}{" "}{t("个")}<ArrowRight className="size-3" /></Button>
         </>
       }
     >

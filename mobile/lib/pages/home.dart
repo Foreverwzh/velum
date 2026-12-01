@@ -65,6 +65,35 @@ class _HomePageState extends State<HomePage> {
               ]),
             ),
           _StatusCard(h: h, status: s, busy: _busy == 'tun', onToggle: s == null || !hasSub || _busy != null ? null : _toggle),
+          if (s != null && hasSub)
+            Section(
+              title: t('出站模式'),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: 'rule', label: Text(t('规则分流'))),
+                    ButtonSegment(value: 'global', label: Text(t('全局代理'))),
+                    ButtonSegment(value: 'direct', label: Text(t('全局直连'))),
+                  ],
+                  selected: {(s['route_mode'] as String?) ?? 'rule'},
+                  onSelectionChanged: _busy != null
+                      ? null
+                      : (m) => _do('mode', () async {
+                            await Velum.read(context).api.setMode(m.first);
+                          }),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  switch (s['route_mode']) {
+                    'global' => t('全部经 GLOBAL 策略组，在下方「分流」里换出口'),
+                    'direct' => t('全部直连，不经代理'),
+                    _ => t('按订阅的规则分流'),
+                  },
+                  style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 12),
+                ),
+              ]),
+            ),
           if (s?['network'] case final Json n) _NetworkCard(n),
           if (selectable.isNotEmpty)
             Section(

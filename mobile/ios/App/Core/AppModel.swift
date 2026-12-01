@@ -106,6 +106,10 @@ final class AppModel {
         do { status = try await core.setDomainFirst(on) } catch { actionError = error.localizedDescription }
     }
 
+    func setMode(_ mode: String) async {
+        do { status = try await core.setMode(mode) } catch { actionError = error.localizedDescription }
+    }
+
     func setTunnel(_ on: Bool) async {
         toggling = true
         actionError = nil

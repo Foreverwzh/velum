@@ -191,10 +191,27 @@ export interface Traffic {
   up_rate: number;
   down_rate: number;
   active: number;
+  /** 各进程（客户端）的速率；只有 macOS 有 */
+  clients?: Client[];
+}
+
+/** 一个进程（客户端）经 Velum 的速率与活动连接数（菜单栏的活跃客户端）。 */
+export interface Client {
+  /** 进程的完整路径；查不到归属时为空（归为「其他」） */
+  process: string;
+  up_rate: number;
+  down_rate: number;
+  active: number;
 }
 
 export interface DomainFirstRequest {
   enabled: boolean;
+}
+
+/** PUT /v1/rules/mode */
+export interface RouteModeRequest {
+  /** rule / global / direct */
+  mode: string;
 }
 
 export interface NetworkStatus {
@@ -212,6 +229,8 @@ export interface NetworkStatus {
 
 export interface Status {
   domain_first?: boolean;
+  /** 出站模式：rule / global / direct（mode 字段是接管方式，不是这个） */
+  route_mode: string;
   tun_engine?: string;
   /** 网页界面实际监听的地址；没有启动时 web_error 是原因 */
   web_listen?: string;
@@ -342,6 +361,8 @@ export interface Connection {
   network: string;
   inbound: string;
   source: string;
+  /** 发起连接的进程的完整路径（能查到时） */
+  process?: string;
   domain?: string;
   destination: string;
   rule_index: number;

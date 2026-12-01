@@ -93,6 +93,12 @@ final class DemoCore: VelumCore, @unchecked Sendable {
         ]
     }
 
+    func setMode(_ mode: String) async throws -> Status {
+        var s = try await status()
+        s.routeMode = mode
+        return s
+    }
+
     func setDomainFirst(_ on: Bool) async throws -> Status {
         var s = try await status()
         s.domainFirst = on

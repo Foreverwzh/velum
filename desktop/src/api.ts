@@ -21,6 +21,8 @@ export interface Status extends Omit<W.Status, "profiles" | "update" | "tun"> {
 }
 export interface UpdateStatus extends Omit<W.UpdateStatus, "channel"> { channel: UpdateChannel }
 export type UpdateChannel = "stable" | "beta";
+/** 出站模式（status.route_mode）。 */
+export type RouteMode = "rule" | "global" | "direct";
 /** 自动更新进度（App 内）。 */
 export interface UpdateProgress { stage: "download" | "install" | "error"; downloaded: number; total?: number; error?: string }
 export type Connection = W.Connection;
@@ -56,6 +58,8 @@ export const api = {
   /** 核心返回的错误、告警跟随界面语言。 */
   setLanguage: (language: string) => call<Status>("PUT", "/v1/language", { language }),
   setDomainFirst: (enabled: boolean) => call<Status>("PUT", "/v1/rules/domain-first", { enabled }),
+  /** 出站模式：规则分流 / 全局代理（经 GLOBAL 组）/ 全局直连。写入 config.yaml 的 rules.mode。 */
+  setMode: (mode: RouteMode) => call<Status>("PUT", "/v1/rules/mode", { mode }),
   update: () => call<Status>("POST", "/v1/update"),
   /** 运行时切换开关（不写入 config.yaml）：on / off / config（回到配置文件的设置）。两个开关相互独立。 */
   setSwitch: (which: "system_proxy" | "tun", value: "on" | "off" | "config") => call<Status>("POST", "/v1/switches", { [which]: value }),

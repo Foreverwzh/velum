@@ -1,5 +1,13 @@
 // 中文源文字 → 英文。完整性由 scripts/check-i18n.cjs 保证。
 export const en = {
+  "出站模式": "Outbound mode",
+  "规则分流": "Rule",
+  "全局代理": "Global",
+  "全局直连": "Direct",
+  "按订阅的规则分流": "Split traffic by the subscription's rules",
+  "全部经 GLOBAL 策略组的出口，在「策略组」里换出口": "Everything goes through the GLOBAL group; change its outbound in Groups",
+  "全部直连，不经代理": "Everything connects directly, no proxy",
+  "全部经 {0}，点击换出口": "Everything goes through {0}; click to change",
   " · 已按搜索过滤": " · filtered by search",
   "DNS 交给系统": "DNS goes to the system",
   "DNS 分流 {0} 个域名": "DNS split for {0} domains",

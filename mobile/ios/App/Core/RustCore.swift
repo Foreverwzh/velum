@@ -50,6 +50,7 @@ final class RustCore: VelumCore, @unchecked Sendable {
     func warnings() async throws -> [Warning] { try await run { $0.warnings() }.map(Self.map) }
     func setTunnel(on: Bool) async throws -> Status { Self.map(try await run { try $0.setTunnel(on) }) }
     func setDomainFirst(_ on: Bool) async throws -> Status { Self.map(try await run { try $0.setDomainFirst(on) }) }
+    func setMode(_ mode: String) async throws -> Status { Self.map(try await run { try $0.setMode(mode) }) }
     func select(group: String, member: String) async throws -> Status { Self.map(try await run { try $0.select(group: group, member: member) }) }
     func test(group: String) async throws -> [String: Int] { try await run { try $0.test(group: group) }.mapValues(Int.init) }
     func addProfile(url: String) async throws -> Status { Self.map(try await run { try $0.addProfile(url: url) }) }
@@ -105,7 +106,7 @@ final class RustCore: VelumCore, @unchecked Sendable {
                     fetchedAt: date(p.fetchedAt), info: map(p.info))
         }
         return Status(version: s.version, running: true, tunOn: s.tunnel.on, wantTun: s.tunnel.wanted, starting: s.tunnel.busy,
-                      domainFirst: s.domainFirst, warnings: Int(s.warnings), lastError: s.lastError,
+                      domainFirst: s.domainFirst, routeMode: s.routeMode, warnings: Int(s.warnings), lastError: s.lastError,
                       groups: groups, subscription: sub, profiles: profiles, network: nil)
     }
 

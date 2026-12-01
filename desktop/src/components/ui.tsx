@@ -100,6 +100,37 @@ export function Switch({ checked, paused, disabled, pending, busy, onChange, lab
   );
 }
 
+/** 分段选择（单选）。value 为空表示还不知道。 */
+export function Segmented<T extends string>({ value, options, onChange, disabled, pending, label }: {
+  value?: T; options: { value: T; label: string; title?: string }[]; onChange: (v: T) => void;
+  disabled?: boolean; pending?: T; label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cx("inline-flex shrink-0 rounded-md bg-line p-[2px]", disabled && "opacity-45")}>
+      {options.map((o) => {
+        const on = (pending ?? value) === o.value;
+        return (
+          <button
+            key={o.value}
+            role="radio"
+            aria-checked={on}
+            title={o.title}
+            disabled={disabled}
+            onClick={() => !on && !pending && onChange(o.value)}
+            className={cx(
+              "h-[22px] rounded-[5px] px-2.5 text-[12px] transition-colors duration-150",
+              on ? "bg-panel font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,0.12)]" : "text-fg-2 hover:text-fg",
+              on && pending && "motion-safe:animate-pulse",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ---------------- 标签与状态 ----------------
 
 export type Tone = "neutral" | "accent" | "warn" | "err" | "info";
