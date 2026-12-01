@@ -223,8 +223,8 @@ class _CheckupCardState extends State<CheckupCard> {
     });
     final api = Velum.read(context).api;
     try {
-      final r = await api.checkup();
       final sys = await Native.vpnLockdown();
+      final r = await api.checkup(platformLockdown: sysLockdownOn(sys));
       if (mounted) {
         setState(() {
           _r = r;

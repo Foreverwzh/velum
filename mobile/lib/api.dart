@@ -107,7 +107,12 @@ class Api {
       _call('PUT', '/v1/protect', {'lockdown': lockdown, 'ipv4_only': ipv4Only, 'block_quic': blockQuic});
 
   /// 泄漏体检：出口、IPv6、DNS、UDP、时区、断网保护，约 10–20 秒。
-  Future<Json> checkup() => _call('POST', '/v1/checkup', null, const Duration(minutes: 1));
+  /// [platformLockdown]：Android 系统的「始终开启 + 屏蔽未使用 VPN 的连接」是否已开（读不到时不传），断网保护一项以它为准。
+  Future<Json> checkup({bool? platformLockdown}) => _call(
+      'POST',
+      '/v1/checkup',
+      platformLockdown == null ? null : {'platform_lockdown': {'enabled': platformLockdown, 'detail': ''}},
+      const Duration(minutes: 1));
   Future<Json> update() => _call('POST', '/v1/update');
 
   /// 运行时切换开关（保存到 state.json，不写 config.yaml）：on / off / config。
