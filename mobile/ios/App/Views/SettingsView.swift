@@ -48,6 +48,41 @@ struct SettingsView: View {
                     Text("先匹配所有域名规则，都没命中才解析 DNS 并匹配 IP 规则，可以少查 DNS。排在前面的 IP 规则不再优先于后面的域名规则。")
                 }
                 Section {
+                    Toggle(isOn: protectBinding(\.lockdown)) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("断网保护")
+                                Text("隧道意外断开时，系统拦下所有流量，不放行直连；局域网照常可用。").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "lock.shield") }
+                    }
+                    .disabled(protectBusy)
+                    Toggle(isOn: protectBinding(\.ipv4Only)) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("只走 IPv4")
+                                Text("不经 IPv6 连接，DNS 不返回 IPv6 地址，避免 IPv6 绕开代理。").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "4.circle") }
+                    }
+                    .disabled(protectBusy)
+                    Toggle(isOn: protectBinding(\.blockQuic)) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("阻断 QUIC")
+                                Text("拦截 UDP 443，浏览器和 App 随即改用 TCP。").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "bolt.horizontal.circle") }
+                    }
+                    .disabled(protectBusy)
+                    NavigationLink(value: Route.checkup) { Label("泄漏体检", systemImage: "stethoscope") }
+                } header: {
+                    Text("防泄漏")
+                } footer: {
+                    if model.reconnecting { Text("正在重新连接，让断网保护生效…") }
+                    else { Text("切换断网保护时，已连接的隧道会重新连接一次。") }
+                }
+                Section {
                     Button {
                         Task {
                             repairing = true
@@ -105,6 +140,18 @@ struct SettingsView: View {
             .navigationTitle("设置")
             .velumRoutes()
         }
+    }
+
+    private var protectBusy: Bool { model.status == nil || model.reconnecting || model.toggling }
+
+    /// 防泄漏的一个开关：整体替换设置（与核心的接口一致）。
+    private func protectBinding(_ kp: WritableKeyPath<ProtectSettings, Bool>) -> Binding<Bool> {
+        Binding(get: { model.status?.protect?[keyPath: kp] ?? false },
+                set: { v in
+                    var p = model.status?.protect ?? ProtectSettings()
+                    p[keyPath: kp] = v
+                    Task { await model.setProtect(p) }
+                })
     }
 }
 

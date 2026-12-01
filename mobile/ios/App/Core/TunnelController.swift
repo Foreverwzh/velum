@@ -28,6 +28,13 @@ final class TunnelController: NSObject, @unchecked Sendable {
     }
     private let networkQueue = DispatchQueue(label: "velum.network")
 
+    /// 断网保护（protect.lockdown）。nil：核心还没回报，沿用已保存的 VPN 配置里的值，不能当成关闭而把它改掉。
+    private var lockdownSetting: Bool?
+    var lockdown: Bool? {
+        get { lock.withLock { lockdownSetting } }
+        set { lock.withLock { lockdownSetting = newValue } }
+    }
+
     private let monitor = NWPathMonitor()
     private var path: Network.NWPath?
     /// 第一次网络状态到达：启动时核心立刻会查询，不等就会被当成没有网络。
@@ -116,9 +123,11 @@ final class TunnelController: NSObject, @unchecked Sendable {
     /// 第一次保存配置时系统会询问是否允许添加 VPN。
     private func prepared() throws -> NETunnelProviderManager {
         let m = current() ?? NETunnelProviderManager()
+        let on = lockdown ?? (m.protocolConfiguration?.includeAllNetworks ?? false)
         let proto = NETunnelProviderProtocol()
         proto.providerBundleIdentifier = Self.tunnelBundleID
         proto.serverAddress = "Velum"
+        Self.apply(lockdown: on, to: proto)
         m.protocolConfiguration = proto
         m.localizedDescription = "Velum"
         m.isEnabled = true
@@ -139,6 +148,25 @@ final class TunnelController: NSObject, @unchecked Sendable {
         m.saveToPreferences { out = $0; sem.signal() }
         sem.wait()
         return out
+    }
+
+    /// 断网保护：所有流量（含系统忽略路由的）都进隧道，隧道意外断开时系统不放行直连；局域网（打印机、AirPlay）照常可用。
+    private static func apply(lockdown on: Bool, to proto: NEVPNProtocol) {
+        proto.includeAllNetworks = on
+        proto.enforceRoutes = on
+        proto.excludeLocalNetworks = on
+    }
+
+    /// 断网保护改了：写进已保存的 VPN 配置（按需连接自动拉起时不经过 prepared，用的就是它）。
+    /// 已经在运行的隧道要重新连接才生效，由调用方决定。还没有配置时只记下，首次连接时写入。
+    func setLockdown(_ on: Bool) throws {
+        lockdown = on
+        guard let m = current(), let proto = m.protocolConfiguration else { return }
+        if proto.includeAllNetworks == on, proto.enforceRoutes == on, proto.excludeLocalNetworks == on { return }
+        Self.apply(lockdown: on, to: proto)
+        m.protocolConfiguration = proto
+        if let e = save(m) { throw Self.describe(e) }
+        reload()
     }
 
     private static func describe(_ e: Error) -> Error {

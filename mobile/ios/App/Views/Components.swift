@@ -163,6 +163,7 @@ extension View {
             case .rules: LocalRulesView()
             case .warnings: WarningsView()
             case .notices: NoticesView()
+            case .checkup: CheckupView()
             }
         }
     }

@@ -99,6 +99,27 @@ final class DemoCore: VelumCore, @unchecked Sendable {
         return s
     }
 
+    func setProtect(_ p: ProtectSettings) async throws -> Status {
+        try await Task.sleep(for: .milliseconds(300))
+        return read { s.protect = p; return s }
+    }
+
+    func checkup() async throws -> CheckupReport {
+        try await Task.sleep(for: .milliseconds(2500))
+        let lockdown = read { s.protect?.lockdown ?? false }
+        let exit = CheckupExit(ip: "203.0.113.7", country: "US", region: "California", city: "Los Angeles", org: "AS13335 Cloudflare, Inc.", timezone: "America/Los_Angeles")
+        let direct = CheckupExit(ip: "198.51.100.20", country: "CN", region: "Shanghai", city: "Shanghai", org: "AS4812 China Telecom", timezone: "Asia/Shanghai")
+        return CheckupReport(exit: exit, direct: direct, checks: [
+            CheckupItem(id: "exit", status: "pass", title: "出口 IP", detail: "203.0.113.7 · US · AS13335 Cloudflare, Inc."),
+            CheckupItem(id: "proxy_exit", status: "pass", title: "代理出口", detail: "与出口 IP 相同"),
+            CheckupItem(id: "ipv6", status: "pass", title: "IPv6", detail: "没有可用的 IPv6，不会经 IPv6 泄漏"),
+            CheckupItem(id: "dns_leak", status: "warn", title: "DNS 泄漏", detail: "有 1 个解析服务器与出口不同国：JP"),
+            CheckupItem(id: "stun", status: "pass", title: "UDP（STUN）", detail: "映射地址 203.0.113.7，与出口相同"),
+            CheckupItem(id: "timezone", status: "warn", title: "时区", detail: "本机 Asia/Shanghai，出口 America/Los_Angeles"),
+            CheckupItem(id: "lockdown", status: lockdown ? "pass" : "skip", title: "断网保护", detail: lockdown ? "已开启" : "未开启：Velum 意外退出时流量会直连"),
+        ], finishedAt: Int64(Date.now.timeIntervalSince1970))
+    }
+
     func setDomainFirst(_ on: Bool) async throws -> Status {
         var s = try await status()
         s.domainFirst = on

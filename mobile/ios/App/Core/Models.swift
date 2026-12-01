@@ -77,12 +77,62 @@ struct Status: Codable, Hashable {
     var domainFirst: Bool?
     /// 出站模式：rule / global / direct
     var routeMode: String?
+    /// 防泄漏设置；老版本核心没有这一段
+    var protect: ProtectSettings?
     var warnings: Int
     var lastError: String?
     var groups: [GroupStatus]?
     var subscription: SubscriptionStatus
     var profiles: [Profile]?
     var network: NetworkStatus?
+}
+
+/// 防泄漏设置（core.json 的 protect 段）。
+struct ProtectSettings: Codable, Hashable {
+    /// 断网保护：Velum 意外退出时不放行直连
+    var lockdown = false
+    var ipv4Only = false
+    /// 阻断 QUIC（UDP 443），浏览器随即改用 TCP
+    var blockQuic = false
+}
+
+/// 泄漏体检的一个出口：ipinfo.io 的回答。
+struct CheckupExit: Codable, Hashable {
+    var ip: String?
+    var country: String?
+    var region: String?
+    var city: String?
+    var org: String?
+    var timezone: String?
+
+    /// 「Los Angeles · California · US」
+    var place: String {
+        [city, region, country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+/// 体检的一项。status：pass / warn / fail / skip；title、detail 已按界面语言翻译。
+struct CheckupItem: Codable, Hashable, Identifiable {
+    var id: String
+    var status: String
+    var title: String
+    var detail: String?
+}
+
+/// 泄漏体检的结果（velum-core 的 checkup 模块，JSON 字段为蛇形命名）。
+struct CheckupReport: Codable, Hashable {
+    /// 经系统默认路径（普通应用看到的）出口
+    var exit: CheckupExit?
+    /// 绕开代理的出口，即本地网络的公网地址
+    var direct: CheckupExit?
+    var checks: [CheckupItem]
+    var finishedAt: Int64?
+
+    static func decode(_ json: String) throws -> CheckupReport {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return try d.decode(CheckupReport.self, from: Data(json.utf8))
+    }
 }
 
 struct Traffic: Codable, Hashable {
@@ -212,6 +262,9 @@ protocol VelumCore: AnyObject, Sendable {
     func setTunnel(on: Bool) async throws -> Status
     func setDomainFirst(_ on: Bool) async throws -> Status
     func setMode(_ mode: String) async throws -> Status
+    func setProtect(_ p: ProtectSettings) async throws -> Status
+    /// 泄漏体检，约 10–20 秒。
+    func checkup() async throws -> CheckupReport
     func select(group: String, member: String) async throws -> Status
     func test(group: String) async throws -> [String: Int]
     func why(target: String) async throws -> WhyResponse

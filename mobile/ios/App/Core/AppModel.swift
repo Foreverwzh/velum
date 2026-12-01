@@ -28,6 +28,8 @@ final class AppModel {
     var recentQueries: [String] = []
     /// 首次引导：没有订阅时打开；连接后或用户点「稍后」才关闭。
     var onboarding = false
+    /// 最近一次泄漏体检的结果（离开体检页再回来仍在）。
+    var checkup: CheckupReport?
 
     init(core: VelumCore) { self.core = core }
 
@@ -108,6 +110,24 @@ final class AppModel {
 
     func setMode(_ mode: String) async {
         do { status = try await core.setMode(mode) } catch { actionError = error.localizedDescription }
+    }
+
+    /// 正在为断网保护重新连接。
+    var reconnecting = false
+
+    /// 防泄漏设置。断网保护是 VPN 配置的一部分，系统只在建立隧道时读：隧道开着时自动重连一次。
+    func setProtect(_ p: ProtectSettings) async {
+        actionError = nil
+        let was = status?.protect?.lockdown ?? false
+        do { status = try await core.setProtect(p) } catch {
+            actionError = error.localizedDescription
+            return
+        }
+        guard p.lockdown != was, status?.tunOn == true else { return }
+        reconnecting = true
+        defer { reconnecting = false }
+        await setTunnel(false)
+        await setTunnel(true)
     }
 
     func setTunnel(_ on: Bool) async {
@@ -210,4 +230,5 @@ enum Route: Hashable {
     case rules
     case warnings
     case notices
+    case checkup
 }

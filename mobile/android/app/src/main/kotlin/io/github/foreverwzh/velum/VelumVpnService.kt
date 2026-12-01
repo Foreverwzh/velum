@@ -46,6 +46,12 @@ class VelumVpnService : VpnService() {
         fun close() {
             instance?.shutdown()
         }
+
+        /** 系统设置里是否开了「始终开启的 VPN」。只有运行中的 VpnService 实例能查（API 29+，即 minSdk）：VPN 没在运行时为 null。 */
+        fun alwaysOn(): Boolean? = instance?.isAlwaysOn
+
+        /** 是否开了「屏蔽未使用 VPN 的连接」（断网保护的系统部分）；VPN 没在运行时为 null。 */
+        fun lockdown(): Boolean? = instance?.isLockdownEnabled
     }
 
     override fun onCreate() {
