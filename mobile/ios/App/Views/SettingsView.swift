@@ -75,6 +75,15 @@ struct SettingsView: View {
                         } icon: { Image(systemName: "bolt.horizontal.circle") }
                     }
                     .disabled(protectBusy)
+                    Toggle(isOn: protectBinding(\.remoteDns)) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("DNS 防泄漏")
+                                Text("除了按规则直连的域名，域名都经代理解析，本地网络的 DNS 看不到你访问了什么。").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "network.badge.shield.half.filled") }
+                    }
+                    .disabled(protectBusy)
                     NavigationLink(value: Route.checkup) { Label("泄漏体检", systemImage: "stethoscope") }
                 } header: {
                     Text("防泄漏")

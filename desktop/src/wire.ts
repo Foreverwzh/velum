@@ -216,6 +216,8 @@ export interface Protect {
   ipv4_only: boolean;
   /** 阻断 QUIC（UDP 443） */
   block_quic: boolean;
+  /** DNS 防泄漏：未按规则直连的域名经代理解析 */
+  remote_dns: boolean;
 }
 
 /** PUT /v1/rules/mode */

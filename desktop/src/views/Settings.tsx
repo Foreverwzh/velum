@@ -300,6 +300,11 @@ const PROTECT_ITEMS: { key: keyof Protect; label: string; hint: string; tunOnly?
     hint: t("拒绝 UDP 443，浏览器随即改用 TCP，走代理更稳定"),
     tunOnly: true,
   },
+  {
+    key: "remote_dns",
+    label: t("DNS 防泄漏"),
+    hint: t("除了按规则直连的域名，域名都经代理向 1.1.1.1 / 8.8.8.8 解析，本地网络的 DNS 看不到你访问了什么"),
+  },
 ];
 
 /** 防泄漏（docs/protect.md）：宁可断网，也不让流量绕开代理。 */
@@ -312,7 +317,7 @@ function ProtectSection({ status: s, refresh, focus }: { status: Status; refresh
   const p = s.protect;
   // 乐观显示：开关先显示为目标状态，生效后以状态为准
   const [pending, setPending] = useState<Partial<Protect>>({});
-  const cur: Protect = { lockdown: false, ipv4_only: false, block_quic: false, ...p, ...pending };
+  const cur: Protect = { lockdown: false, ipv4_only: false, block_quic: false, remote_dns: false, ...p, ...pending };
   const change = (key: keyof Protect, v: boolean) => {
     if (!p) return;
     setPending({ [key]: v });

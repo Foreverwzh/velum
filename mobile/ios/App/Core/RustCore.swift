@@ -61,7 +61,7 @@ final class RustCore: VelumCore, @unchecked Sendable {
 
     /// 核心保存设置并重新编译（只走 IPv4、阻断 QUIC 随即生效）；断网保护还要改 VPN 配置，由隧道控制器保存。
     func setProtect(_ p: ProtectSettings) async throws -> Status {
-        let v = VelumProtectStatus(lockdown: p.lockdown, ipv4Only: p.ipv4Only, blockQuic: p.blockQuic)
+        let v = VelumProtectStatus(lockdown: p.lockdown, ipv4Only: p.ipv4Only, blockQuic: p.blockQuic, remoteDns: p.remoteDns)
         let s = try await run { try $0.setProtect(v) }
         let tunnel = tunnel
         try await run { _ in try tunnel.setLockdown(s.protect.lockdown) }
@@ -130,7 +130,7 @@ final class RustCore: VelumCore, @unchecked Sendable {
         }
         return Status(version: s.version, running: true, tunOn: s.tunnel.on, wantTun: s.tunnel.wanted, starting: s.tunnel.busy,
                       domainFirst: s.domainFirst, routeMode: s.routeMode,
-                      protect: ProtectSettings(lockdown: s.protect.lockdown, ipv4Only: s.protect.ipv4Only, blockQuic: s.protect.blockQuic),
+                      protect: ProtectSettings(lockdown: s.protect.lockdown, ipv4Only: s.protect.ipv4Only, blockQuic: s.protect.blockQuic, remoteDns: s.protect.remoteDns),
                       warnings: Int(s.warnings), lastError: s.lastError,
                       groups: groups, subscription: sub, profiles: profiles, network: nil)
     }

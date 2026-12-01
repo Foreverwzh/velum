@@ -94,6 +94,8 @@ struct ProtectSettings: Codable, Hashable {
     var ipv4Only = false
     /// 阻断 QUIC（UDP 443），浏览器随即改用 TCP
     var blockQuic = false
+    /// DNS 防泄漏：未按规则直连的域名经代理解析
+    var remoteDns = false
 }
 
 /// 泄漏体检的一个出口：ipinfo.io 的回答。

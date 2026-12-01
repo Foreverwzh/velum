@@ -7,6 +7,9 @@ const en = <String, String>{
   '只走 IPv4': 'IPv4 only',
   '不经 IPv6 连接，DNS 不返回 IPv6 地址，避免 IPv6 绕开代理。': "Never connect over IPv6, and DNS returns no IPv6 addresses, so IPv6 can't bypass the proxy.",
   '阻断 QUIC': 'Block QUIC',
+  'DNS 防泄漏': 'DNS leak protection',
+  '除了按规则直连的域名，域名都经代理解析，本地网络的 DNS 看不到你访问了什么。':
+      "Except for domains your rules send direct, domains are resolved through the proxy, so the local network's DNS can't see what you visit.",
   '拦截 UDP 443，浏览器和应用随即改用 TCP。': 'Blocks UDP 443; browsers and apps fall back to TCP right away.',
   '泄漏体检': 'Leak test',
   '核对出口、IPv6、DNS、UDP 与时区': 'Check the exit, IPv6, DNS, UDP and time zone',

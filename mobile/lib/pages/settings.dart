@@ -127,10 +127,12 @@ class _ProtectSection extends StatelessWidget {
     final v = Velum.of(context);
     final p = (status['protect'] as Json?) ?? const {};
     final lockdown = p['lockdown'] == true, ipv4Only = p['ipv4_only'] == true, blockQuic = p['block_quic'] == true;
+    final remoteDns = p['remote_dns'] == true;
 
-    Future<void> set({bool? l, bool? v4, bool? q}) async {
+    Future<void> set({bool? l, bool? v4, bool? q, bool? d}) async {
       try {
-        await v.run(() => v.api.setProtect(lockdown: l ?? lockdown, ipv4Only: v4 ?? ipv4Only, blockQuic: q ?? blockQuic));
+        await v.run(() => v.api.setProtect(
+            lockdown: l ?? lockdown, ipv4Only: v4 ?? ipv4Only, blockQuic: q ?? blockQuic, remoteDns: d ?? remoteDns));
       } catch (e) {
         if (context.mounted) toast(context, errText(e));
       }
@@ -164,6 +166,13 @@ class _ProtectSection extends StatelessWidget {
           subtitle: Text(t('拦截 UDP 443，浏览器和应用随即改用 TCP。')),
           value: blockQuic,
           onChanged: (on) => set(q: on),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.dns_outlined),
+          title: Text(t('DNS 防泄漏')),
+          subtitle: Text(t('除了按规则直连的域名，域名都经代理解析，本地网络的 DNS 看不到你访问了什么。')),
+          value: remoteDns,
+          onChanged: (on) => set(d: on),
         ),
         ListTile(
           leading: const Icon(Icons.health_and_safety_outlined),

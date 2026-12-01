@@ -103,8 +103,10 @@ class Api {
   Future<Json> setMode(String mode) => _call('PUT', '/v1/rules/mode', {'mode': mode});
 
   /// 防泄漏设置（整体替换）：断网保护、只走 IPv4、阻断 QUIC。
-  Future<Json> setProtect({required bool lockdown, required bool ipv4Only, required bool blockQuic}) =>
-      _call('PUT', '/v1/protect', {'lockdown': lockdown, 'ipv4_only': ipv4Only, 'block_quic': blockQuic});
+  Future<Json> setProtect(
+          {required bool lockdown, required bool ipv4Only, required bool blockQuic, required bool remoteDns}) =>
+      _call('PUT', '/v1/protect',
+          {'lockdown': lockdown, 'ipv4_only': ipv4Only, 'block_quic': blockQuic, 'remote_dns': remoteDns});
 
   /// 泄漏体检：出口、IPv6、DNS、UDP、时区、断网保护，约 10–20 秒。
   /// [platformLockdown]：Android 系统的「始终开启 + 屏蔽未使用 VPN 的连接」是否已开（读不到时不传），断网保护一项以它为准。

@@ -349,6 +349,8 @@ export const en = {
   "断网保护": "Kill switch",
   "只走 IPv4": "IPv4 only",
   "阻断 QUIC": "Block QUIC",
+  "DNS 防泄漏": "DNS leak protection",
+  "除了按规则直连的域名，域名都经代理向 1.1.1.1 / 8.8.8.8 解析，本地网络的 DNS 看不到你访问了什么": "Except for domains your rules send direct, domains are resolved through the proxy by 1.1.1.1 / 8.8.8.8, so the local network's DNS can't see what you visit",
   "Velum 意外退出或崩溃时不放行直连，也不因网页认证、其他 VPN 自动暂停接管": "If Velum quits or crashes unexpectedly, nothing goes out directly; takeover is not paused for Wi-Fi sign-in pages or other VPNs either",
   "拒绝 IPv6 连接、DNS 不返回 IPv6 地址，应用回落到 IPv4，避免 IPv6 绕开代理": "Reject IPv6 connections and drop IPv6 answers from DNS so apps fall back to IPv4 and IPv6 cannot bypass the proxy",
   "拒绝 UDP 443，浏览器随即改用 TCP，走代理更稳定": "Reject UDP 443 so browsers switch to TCP, which goes through the proxy more reliably",
