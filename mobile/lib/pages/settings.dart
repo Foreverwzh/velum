@@ -1,4 +1,4 @@
-// 设置：订阅、按应用分流、本地覆盖、告警、日志、专业模式与关于。
+// 设置：订阅、按应用分流、本地覆盖、告警、日志、防泄漏、专业模式与关于。
 
 import '../i18n.dart';
 import 'dart:io';
@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../state.dart';
 import '../widgets.dart';
+import '../lockdown.dart';
 import 'apps.dart';
+import 'diagnose.dart';
 import 'subscription.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -92,6 +94,7 @@ class SettingsPage extends StatelessWidget {
                 },
         ),
       ),
+      if (s != null) _ProtectSection(s, onCheckup: () => push(const CheckupPage())),
       Section(
         padding: EdgeInsets.zero,
         child: SwitchListTile(
@@ -110,6 +113,67 @@ class SettingsPage extends StatelessWidget {
         ]),
       ),
     ]);
+  }
+}
+
+/// 防泄漏：断网保护、只走 IPv4、阻断 QUIC，以及泄漏体检的入口。三项整体提交（PUT /v1/protect 是整体替换）。
+class _ProtectSection extends StatelessWidget {
+  const _ProtectSection(this.status, {required this.onCheckup});
+  final Json status;
+  final VoidCallback onCheckup;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = Velum.of(context);
+    final p = (status['protect'] as Json?) ?? const {};
+    final lockdown = p['lockdown'] == true, ipv4Only = p['ipv4_only'] == true, blockQuic = p['block_quic'] == true;
+
+    Future<void> set({bool? l, bool? v4, bool? q}) async {
+      try {
+        await v.run(() => v.api.setProtect(lockdown: l ?? lockdown, ipv4Only: v4 ?? ipv4Only, blockQuic: q ?? blockQuic));
+      } catch (e) {
+        if (context.mounted) toast(context, errText(e));
+      }
+    }
+
+    return Section(
+      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(t('防泄漏'), style: Theme.of(context).textTheme.titleSmall),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.shield_outlined),
+          title: Text(t('断网保护')),
+          subtitle: Text(t('Velum 意外退出时不放行直连，也不因认证页面、其他 VPN 暂停接管。Android 上还要在系统设置里开启。')),
+          value: lockdown,
+          onChanged: (on) => set(l: on),
+        ),
+        if (lockdown) SysLockdownTile(key: ValueKey(status['tun_on'])),
+        SwitchListTile(
+          secondary: const Icon(Icons.looks_4_outlined),
+          title: Text(t('只走 IPv4')),
+          subtitle: Text(t('不经 IPv6 连接，DNS 不返回 IPv6 地址，避免 IPv6 绕开代理。')),
+          value: ipv4Only,
+          onChanged: (on) => set(v4: on),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.bolt_outlined),
+          title: Text(t('阻断 QUIC')),
+          subtitle: Text(t('拦截 UDP 443，浏览器和应用随即改用 TCP。')),
+          value: blockQuic,
+          onChanged: (on) => set(q: on),
+        ),
+        ListTile(
+          leading: const Icon(Icons.health_and_safety_outlined),
+          title: Text(t('泄漏体检')),
+          subtitle: Text(t('核对出口、IPv6、DNS、UDP 与时区')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onCheckup,
+        ),
+      ]),
+    );
   }
 }
 

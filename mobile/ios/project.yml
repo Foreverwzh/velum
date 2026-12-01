@@ -69,6 +69,8 @@ targets:
       - sdk: SystemConfiguration.framework
       - sdk: Security.framework
       - sdk: UIKit.framework
+      # 泄漏体检的 WebRTC 一项在 WKWebView 里做
+      - sdk: WebKit.framework
       - sdk: libresolv.tbd
   VelumTunnel:
     type: app-extension

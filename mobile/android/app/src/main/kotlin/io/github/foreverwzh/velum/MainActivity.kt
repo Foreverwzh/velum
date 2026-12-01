@@ -1,6 +1,7 @@
 package io.github.foreverwzh.velum
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -8,13 +9,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.VpnService
 import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
 
-/** Flutter 界面的宿主。界面经 UDS 直接访问核心；这里只提供核心做不到的平台操作（VPN 授权、通知权限、应用列表）。 */
+/** Flutter 界面的宿主。界面经 UDS 直接访问核心；这里只提供核心做不到的平台操作（VPN 授权、通知权限、应用列表、系统的断网保护状态）。 */
 class MainActivity : FlutterActivity() {
     companion object {
         private const val REQ_VPN = 1
@@ -79,6 +81,19 @@ class MainActivity : FlutterActivity() {
                         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
                     }
                     result.success(null)
+                }
+                // 断网保护在 Android 由系统控制：「始终开启的 VPN」与「屏蔽未使用 VPN 的连接」。VPN 没在运行时取不到，返回 null
+                "vpnAlwaysOn" -> result.success(VelumVpnService.alwaysOn())
+                "vpnLockdown" -> result.success(VelumVpnService.lockdown())
+                // 打开系统的 VPN 设置页（在那里点 Velum 旁的齿轮开启上面两项）；打不开时返回 false
+                "openVpnSettings" -> {
+                    val ok = try {
+                        startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    }
+                    result.success(ok)
                 }
                 else -> result.notImplemented()
             }

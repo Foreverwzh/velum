@@ -19,7 +19,10 @@ final class RustCore: VelumCore, @unchecked Sendable {
                let url = Bundle.main.url(forResource: "core-en", withExtension: "json") {
                 try? CoreClient.setTranslations(try? Data(contentsOf: url))
             }
-            return try CoreClient(home: home.path, host: host)
+            let client = try CoreClient(home: home.path, host: host)
+            // 开隧道时按断网保护设置写 VPN 配置：先告诉隧道控制器当前的设置
+            host.lockdown = client.status().protect.lockdown
+            return client
         }
         // 系统断开了隧道（用户在系统设置里断开、被别的 VPN 取代）：告诉核心，开关跟着关掉
         tunnel.onRevoked = { [started] in
@@ -46,11 +49,31 @@ final class RustCore: VelumCore, @unchecked Sendable {
     }
 
 
-    func status() async throws -> Status { Self.map(try await run { $0.status() }) }
+    func status() async throws -> Status {
+        let s = try await run { $0.status() }
+        tunnel.lockdown = s.protect.lockdown
+        return Self.map(s)
+    }
     func warnings() async throws -> [Warning] { try await run { $0.warnings() }.map(Self.map) }
     func setTunnel(on: Bool) async throws -> Status { Self.map(try await run { try $0.setTunnel(on) }) }
     func setDomainFirst(_ on: Bool) async throws -> Status { Self.map(try await run { try $0.setDomainFirst(on) }) }
     func setMode(_ mode: String) async throws -> Status { Self.map(try await run { try $0.setMode(mode) }) }
+
+    /// 核心保存设置并重新编译（只走 IPv4、阻断 QUIC 随即生效）；断网保护还要改 VPN 配置，由隧道控制器保存。
+    func setProtect(_ p: ProtectSettings) async throws -> Status {
+        let v = VelumProtectStatus(lockdown: p.lockdown, ipv4Only: p.ipv4Only, blockQuic: p.blockQuic)
+        let s = try await run { try $0.setProtect(v) }
+        let tunnel = tunnel
+        try await run { _ in try tunnel.setLockdown(s.protect.lockdown) }
+        return Self.map(s)
+    }
+
+    func checkup() async throws -> CheckupReport {
+        let json = try await run { try $0.checkup() }
+        do { return try CheckupReport.decode(json) } catch {
+            throw CoreError.message(String(localized: "无法解析体检结果"))
+        }
+    }
     func select(group: String, member: String) async throws -> Status { Self.map(try await run { try $0.select(group: group, member: member) }) }
     func test(group: String) async throws -> [String: Int] { try await run { try $0.test(group: group) }.mapValues(Int.init) }
     func addProfile(url: String) async throws -> Status { Self.map(try await run { try $0.addProfile(url: url) }) }
@@ -106,7 +129,9 @@ final class RustCore: VelumCore, @unchecked Sendable {
                     fetchedAt: date(p.fetchedAt), info: map(p.info))
         }
         return Status(version: s.version, running: true, tunOn: s.tunnel.on, wantTun: s.tunnel.wanted, starting: s.tunnel.busy,
-                      domainFirst: s.domainFirst, routeMode: s.routeMode, warnings: Int(s.warnings), lastError: s.lastError,
+                      domainFirst: s.domainFirst, routeMode: s.routeMode,
+                      protect: ProtectSettings(lockdown: s.protect.lockdown, ipv4Only: s.protect.ipv4Only, blockQuic: s.protect.blockQuic),
+                      warnings: Int(s.warnings), lastError: s.lastError,
                       groups: groups, subscription: sub, profiles: profiles, network: nil)
     }
 

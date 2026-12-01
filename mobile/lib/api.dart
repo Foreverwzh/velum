@@ -46,6 +46,22 @@ class Native {
 
   /// Android 13+：申请通知权限（前台服务通知）。
   static Future<void> requestNotifications() => _ch.invokeMethod('requestNotifications');
+
+  /// 系统的断网保护：「始终开启的 VPN」与「屏蔽未使用 VPN 的连接」（Android 10+）。
+  /// 只有 VPN 在运行时系统才告诉 App，取不到为 null。
+  static Future<({bool? alwaysOn, bool? lockdown})> vpnLockdown() async {
+    try {
+      final r = await Future.wait([_ch.invokeMethod<bool>('vpnAlwaysOn'), _ch.invokeMethod<bool>('vpnLockdown')]);
+      return (alwaysOn: r[0], lockdown: r[1]);
+    } on PlatformException {
+      return (alwaysOn: null, lockdown: null);
+    } on MissingPluginException {
+      return (alwaysOn: null, lockdown: null);
+    }
+  }
+
+  /// 打开系统的 VPN 设置页；打不开时返回 false。
+  static Future<bool> openVpnSettings() async => (await _ch.invokeMethod<bool>('openVpnSettings')) ?? false;
 }
 
 class AppInfo {
@@ -85,6 +101,18 @@ class Api {
 
   /// 出站模式：rule（规则分流）/ global（全局代理，经 GLOBAL 组）/ direct（全局直连）。
   Future<Json> setMode(String mode) => _call('PUT', '/v1/rules/mode', {'mode': mode});
+
+  /// 防泄漏设置（整体替换）：断网保护、只走 IPv4、阻断 QUIC。
+  Future<Json> setProtect({required bool lockdown, required bool ipv4Only, required bool blockQuic}) =>
+      _call('PUT', '/v1/protect', {'lockdown': lockdown, 'ipv4_only': ipv4Only, 'block_quic': blockQuic});
+
+  /// 泄漏体检：出口、IPv6、DNS、UDP、时区、断网保护，约 10–20 秒。
+  /// [platformLockdown]：Android 系统的「始终开启 + 屏蔽未使用 VPN 的连接」是否已开（读不到时不传），断网保护一项以它为准。
+  Future<Json> checkup({bool? platformLockdown}) => _call(
+      'POST',
+      '/v1/checkup',
+      platformLockdown == null ? null : {'platform_lockdown': {'enabled': platformLockdown, 'detail': ''}},
+      const Duration(minutes: 1));
   Future<Json> update() => _call('POST', '/v1/update');
 
   /// 运行时切换开关（保存到 state.json，不写 config.yaml）：on / off / config。
