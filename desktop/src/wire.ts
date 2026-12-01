@@ -156,6 +156,8 @@ export interface HelperStatus {
   reachable: boolean;
   version: string;
   outdated?: boolean;
+  /** 能用，但已安装的与 App 自带的不是同一个（App 升级带来了新 helper，如断网保护）：建议更新 */
+  update_available?: boolean;
   error?: string;
 }
 

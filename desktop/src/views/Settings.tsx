@@ -232,6 +232,7 @@ function Components({ status: s, refresh }: { status: Status; refresh: Refresh }
     await native.helperUninstall();
   };
   const state = !helper ? <Tag>{t("检测中")}</Tag>
+    : helper.reachable && helper.update_available ? <Tag tone="warn">{t("有更新")}</Tag>
     : helper.reachable ? <Tag tone="accent">{isWindows ? t("已安装") : t("已安装 · 协议 {0}", helper.version)}</Tag>
     : helper.outdated ? <Tag tone="warn">{t("需要更新")}</Tag>
     : <Tag>{t("未安装")}</Tag>;
@@ -253,8 +254,8 @@ function Components({ status: s, refresh }: { status: Status; refresh: Refresh }
         {!ne?.enabled && (
         <Row label={<span className="flex items-center gap-2">{t("TUN 组件")}{" "}{state}</span>} hint={componentText.brief}>
           {(helper?.reachable || helper?.outdated) && <Button variant="danger" disabled={!!busy} loading={busy === "uninstall"} onClick={() => run("uninstall", uninstall)}>{t("卸载")}</Button>}
-          <Button variant={helper?.outdated ? "primary" : "secondary"} loading={busy === "install"} disabled={!!busy} onClick={() => run("install", installHelper)}>
-            {helper?.reachable ? t("重新安装") : helper?.outdated ? t("更新") : t("安装")}
+          <Button variant={helper?.outdated || helper?.update_available ? "primary" : "secondary"} loading={busy === "install"} disabled={!!busy} onClick={() => run("install", installHelper)}>
+            {helper?.update_available || helper?.outdated ? t("更新") : helper?.reachable ? t("重新安装") : t("安装")}
           </Button>
         </Row>
         )}
@@ -318,6 +319,14 @@ function ProtectSection({ status: s, refresh, focus }: { status: Status; refresh
   // 乐观显示：开关先显示为目标状态，生效后以状态为准
   const [pending, setPending] = useState<Partial<Protect>>({});
   const cur: Protect = { lockdown: false, ipv4_only: false, block_quic: false, remote_dns: false, ...p, ...pending };
+  // macOS 的 TUN 组件（helper）是旧的：断网保护不生效（旧 helper 不认），提示更新
+  const [helperOld, setHelperOld] = useState(false);
+  useEffect(() => {
+    if (!cur.lockdown || isWindows || isWeb) return setHelperOld(false);
+    let live = true;
+    api.helper().then((h) => live && setHelperOld(!!h.reachable && !!h.update_available)).catch(() => undefined);
+    return () => { live = false; };
+  }, [cur.lockdown, busy]);
   const change = (key: keyof Protect, v: boolean) => {
     if (!p) return;
     setPending({ [key]: v });
@@ -342,6 +351,16 @@ function ProtectSection({ status: s, refresh, focus }: { status: Status; refresh
         {cur.lockdown && (
           <div className="mt-2">
             <Notice tone="warn" icon={ShieldAlert}>{t("Velum 意外退出时会断网，直到 Velum 恢复；连公共 Wi-Fi 登录页前需先关闭")}</Notice>
+          </div>
+        )}
+        {cur.lockdown && helperOld && (
+          <div className="mt-2">
+            <Notice tone="err" icon={ShieldAlert}>
+              <span className="flex items-center justify-between gap-3">
+                <span>{t("TUN 组件是旧版本，断网保护还没有生效：更新 TUN 组件后生效（需要管理员密码）")}</span>
+                <Button variant="primary" loading={busy === "helper"} disabled={!!busy} onClick={() => run("helper", installHelper)}>{t("更新")}</Button>
+              </span>
+            </Notice>
           </div>
         )}
         {!p && <p className="mt-2 px-1 text-[12px] text-fg-3">{t("后台服务版本过旧，不支持这个功能：请先更新后台服务（概览页的提示，或设置 → 系统组件）")}</p>}
