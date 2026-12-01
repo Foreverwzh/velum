@@ -89,6 +89,15 @@ async fn netext_set(on: bool) -> Result<(), String> {
     }
 }
 
+/// 核心意外退出后恢复：网络扩展重连隧道；否则重新启动 velumd（崩溃、被杀之后）。返回是否做了恢复。
+fn recover_core() -> Result<bool, String> {
+    #[cfg(target_os = "macos")]
+    if netext::enabled() {
+        return netext::recover().map_err(|e| tf("网络扩展重连失败：{0}", &[&e]));
+    }
+    velum::ensure_running().map(|_| true)
+}
+
 /// 确保核心在运行：使用网络扩展时启动隧道（核心在扩展里），否则启动 velumd。
 /// 使用网络扩展但隧道起不来时退回 velumd（MN.7），返回的错误说明退回的原因。
 fn ensure_core() -> Result<(), String> {
@@ -263,8 +272,8 @@ pub fn run() {
                     let opened = std::time::Instant::now();
                     let mut connected = false;
                     let mut ever_connected = false;
-                    // 网络扩展意外断开后的重连：核心连续 3 秒不响应后尝试，失败按 5s → 60s 退避
-                    #[cfg(target_os = "macos")]
+                    // 核心意外退出后的恢复（velumd 崩溃 / 被杀、网络扩展意外断开）：连续 3 秒不响应后尝试，失败按 5s → 60s 退避。
+                    // 开着断网保护时 velumd 不在就断网，必须尽快拉起来
                     let (mut down_since, mut next_try, mut backoff) = (None::<std::time::Instant>, std::time::Instant::now(), Duration::from_secs(5));
                     // 每秒更新实时流量，每 3 秒更新完整状态
                     let mut tick = 0u64;
@@ -276,12 +285,9 @@ pub fn run() {
                                 Ok(s) => {
                                     connected = true;
                                     ever_connected = true;
-                                    #[cfg(target_os = "macos")]
-                                    {
-                                        down_since = None;
-                                        backoff = Duration::from_secs(5);
-                                        next_try = std::time::Instant::now();
-                                    }
+                                    down_since = None;
+                                    backoff = Duration::from_secs(5);
+                                    next_try = std::time::Instant::now();
                                     network::sync(&app, &s);
                                     // 断网保护：网络扩展模式下同步到 VPN 配置（includeAllNetworks 等）
                                     #[cfg(target_os = "macos")]
@@ -293,20 +299,17 @@ pub fn run() {
                                 Err(_) => {
                                     connected = false;
                                     tray::refresh(&app, None, t("未运行"));
-                                    #[cfg(target_os = "macos")]
-                                    {
-                                        let now = std::time::Instant::now();
-                                        let since = *down_since.get_or_insert(now);
-                                        if now.duration_since(since) >= Duration::from_secs(3) && now >= next_try {
-                                            next_try = now + backoff;
-                                            backoff = (backoff * 2).min(Duration::from_secs(60));
-                                            match netext::recover() {
-                                                Ok(true) => eprintln!("[netext] 已重连隧道"),
-                                                Ok(false) => {}
-                                                Err(e) => {
-                                                    eprintln!("[netext] 重连失败（{}s 后重试）：{e}", backoff.as_secs() / 2);
-                                                    tray::refresh(&app, None, &tf("网络扩展重连失败：{0}", &[&e]));
-                                                }
+                                    let now = std::time::Instant::now();
+                                    let since = *down_since.get_or_insert(now);
+                                    if now.duration_since(since) >= Duration::from_secs(3) && now >= next_try {
+                                        next_try = now + backoff;
+                                        backoff = (backoff * 2).min(Duration::from_secs(60));
+                                        match recover_core() {
+                                            Ok(true) => eprintln!("[core] 已恢复"),
+                                            Ok(false) => {}
+                                            Err(e) => {
+                                                eprintln!("[core] 恢复失败（{}s 后重试）：{e}", backoff.as_secs() / 2);
+                                                tray::refresh(&app, None, &e);
                                             }
                                         }
                                     }
