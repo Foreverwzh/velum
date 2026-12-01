@@ -18,7 +18,9 @@ on:
 
 jobs:
   testflight:
-    runs-on: macos-26
+    # App Store Connect 要求用当前大版本的 SDK 构建（ITMS-90725：2027 年 4 月起必须 iOS 27 SDK / Xcode 27），
+    # macos-26 镜像最高只有 Xcode 26.x，用带 Xcode 27 的镜像
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: mobile/ios
@@ -62,8 +64,14 @@ jobs:
           pw="$(uuidgen)"
           echo "KEYCHAIN_PATH=$keychain" >> "$GITHUB_ENV"
           security create-keychain -p "$pw" "$keychain"
+          if ! security unlock-keychain -p "$pw" "$keychain"; then
+            # xcode-27 镜像的已知问题（actions/runner-images#14837）：非空密码建的钥匙串解不开，改用空密码
+            security delete-keychain "$keychain"
+            pw=""
+            security create-keychain -p "$pw" "$keychain"
+            security unlock-keychain -p "$pw" "$keychain"
+          fi
           security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$pw" "$keychain"
           echo "$DEV_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dev-cert.p12"
           security import "$RUNNER_TEMP/dev-cert.p12" -k "$keychain" -P "$DEV_CERT_P12_PASSWORD" \
             -T /usr/bin/codesign -T /usr/bin/security
