@@ -283,6 +283,9 @@ pub fn run() {
                                         next_try = std::time::Instant::now();
                                     }
                                     network::sync(&app, &s);
+                                    // 断网保护：网络扩展模式下同步到 VPN 配置（includeAllNetworks 等）
+                                    #[cfg(target_os = "macos")]
+                                    netext::sync_protect(&s);
                                     tray::refresh(&app, Some(&s), &summary(&s));
                                 }
                                 // 刚打开时 velumd 还在启动，先不报未运行（只在还没连上过时：连上后再断开要立即处理，网络扩展的重连依赖它）

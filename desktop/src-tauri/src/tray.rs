@@ -32,6 +32,8 @@ struct Items {
     speed_title: Option<CheckMenuItem<Wry>>,
     sysproxy: Option<CheckMenuItem<Wry>>,
     tun: Option<CheckMenuItem<Wry>>,
+    /// 断网保护（status.protect.lockdown）
+    lockdown: Option<CheckMenuItem<Wry>>,
     autostart: Option<CheckMenuItem<Wry>>,
     upgrade: Option<MenuItem<Wry>>,
     groups: HashMap<String, Submenu<Wry>>,
@@ -275,6 +277,7 @@ fn build(app: &AppHandle, groups: &[Value], profiles: &[Value]) -> tauri::Result
         false,
         Some("CmdOrCtrl+E"),
     )?;
+    let lockdown = CheckMenuItem::with_id(app, "lockdown", t("断网保护"), true, false, None::<&str>)?;
     let shell = MenuItem::with_id(
         app,
         "copyshell",
@@ -303,9 +306,10 @@ fn build(app: &AppHandle, groups: &[Value], profiles: &[Value]) -> tauri::Result
     let repair = MenuItem::with_id(app, "repair", t("一键修复"), true, None::<&str>)?;
     let upgrade = MenuItem::with_id(app, "upgrade", upgrade_text(None), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", t("退出 Velum"), true, Some("CmdOrCtrl+Q"))?;
-    let rest: [&dyn IsMenuItem<Wry>; 13] = [
+    let rest: [&dyn IsMenuItem<Wry>; 14] = [
         &sysproxy,
         &tun,
+        &lockdown,
         &shell,
         &sep()?,
         &autostart,
@@ -327,6 +331,7 @@ fn build(app: &AppHandle, groups: &[Value], profiles: &[Value]) -> tauri::Result
     items.speed_title = Some(speed_title);
     items.sysproxy = Some(sysproxy);
     items.tun = Some(tun);
+    items.lockdown = Some(lockdown);
     items.autostart = Some(autostart);
     items.upgrade = Some(upgrade);
     items.built = true;
@@ -374,6 +379,7 @@ pub fn refresh(app: &AppHandle, status: Option<&Value>, text: &str) {
         status: status_item,
         sysproxy,
         tun,
+        lockdown,
         upgrade,
         groups: subs,
         members: member_items,
@@ -401,9 +407,11 @@ pub fn refresh(app: &AppHandle, status: Option<&Value>, text: &str) {
         );
     }
     let on = |k: &str| status.and_then(|s| s[k].as_bool()).unwrap_or(false);
+    let lockdown_on = status.and_then(|s| s["protect"]["lockdown"].as_bool()).unwrap_or(false);
     for (key, item, want) in [
         ("sysproxy", sysproxy, on("want_system_proxy")),
         ("tun", tun, on("want_tun")),
+        ("lockdown", lockdown, lockdown_on),
     ] {
         if let Some(item) = item {
             put(key.into(), String::new(), want, &|_, c| {
@@ -767,6 +775,11 @@ pub fn handle(app: &AppHandle, id: &str) {
         (Some("open" | "client"), ..) => crate::show_main(app),
         (Some("sysproxy"), ..) => toggle("system_proxy"),
         (Some("tun"), ..) => toggle("tun"),
+        (Some("lockdown"), ..) => {
+            // 勾选由系统先行切换：清掉记录，刷新时写回实际状态（设置失败、旧版本核心没有这个接口时）
+            ITEMS.lock().unwrap().last.remove("lockdown");
+            toggle_lockdown();
+        }
         (Some("autostart"), ..) => {
             let _ = system::autostart_set(!system::autostart_get());
             if let Some(item) = &ITEMS.lock().unwrap().autostart {
@@ -819,6 +832,23 @@ fn toggle(which: &str) {
         .unwrap_or(false);
     let body = serde_json::json!({ which: if want { "off" } else { "on" } }).to_string();
     let _ = velum::call("POST", "/v1/switches", Some(&body));
+}
+
+/// 切换断网保护：PUT /v1/protect 整体替换，其他两项保持原样。
+fn toggle_lockdown() {
+    let Ok(s) = velum::call("GET", "/v1/status", None) else { return };
+    let p = &s["protect"];
+    if !p.is_object() {
+        return; // 旧版本的核心没有防泄漏设置
+    }
+    let flag = |k: &str| p[k].as_bool().unwrap_or(false);
+    let body = serde_json::json!({
+        "lockdown": !flag("lockdown"),
+        "ipv4_only": flag("ipv4_only"),
+        "block_quic": flag("block_quic"),
+    })
+    .to_string();
+    let _ = velum::call("PUT", "/v1/protect", Some(&body));
 }
 
 /// 复制让终端程序走 Velum 的命令（本地端口同时支持 HTTP 与 SOCKS5）。

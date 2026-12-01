@@ -184,23 +184,28 @@ fn load_manager(create: bool) -> Result<Option<Retained<NETunnelProviderManager>
         m.setLocalizedDescription(Some(&NSString::from_str("Velum")));
         m.setEnabled(true);
     }
+    save_manager(&m)?;
+    Ok(Some(m))
+}
+
+/// 保存 VPN 配置并重新读取（保存后要重新读取，连接对象才可用）。
+/// 首次保存会弹出「添加 VPN 配置」的系统对话框，等待用户操作。
+fn save_manager(m: &NETunnelProviderManager) -> Result<(), String> {
     let (tx, rx) = mpsc::channel();
     let block = RcBlock::new(move |e: *mut NSError| {
         let _ = tx.send(ns_err(e));
     });
     unsafe { m.saveToPreferencesWithCompletionHandler(Some(&block)) };
-    // 首次保存会弹出「添加 VPN 配置」的系统对话框，等待用户操作
     if let Some(e) = wait(&rx, Duration::from_secs(600)).ok_or(t("保存 VPN 配置超时（未在 10 分钟内批准）"))? {
         return Err(tf("保存 VPN 配置：{0}", &[&e]));
     }
-    // 保存后要重新读取，连接对象才可用
     let (tx, rx) = mpsc::channel();
     let block = RcBlock::new(move |e: *mut NSError| {
         let _ = tx.send(ns_err(e));
     });
     unsafe { m.loadFromPreferencesWithCompletionHandler(&block) };
     wait(&rx, Duration::from_secs(10)).ok_or(t("读取 VPN 配置超时"))?;
-    Ok(Some(m))
+    Ok(())
 }
 
 fn status_name(s: NEVPNStatus) -> &'static str {
@@ -273,6 +278,10 @@ fn seed_files(home: &Path) -> Vec<(String, Vec<u8>)> {
 pub fn start_tunnel(reset: bool) -> Result<(), String> {
     use std::os::unix::fs::OpenOptionsExt;
     let m = load_manager(true)?.ok_or(t("没有 VPN 配置"))?;
+    // VPN 配置可能是刚新建的（被用户删掉后重建）：下次轮询重新核对断网保护
+    if let Ok(mut a) = LOCKDOWN.lock() {
+        *a = None;
+    }
     let port = std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
     let addr = format!("tcp://127.0.0.1:{port}?token={}", token()?);
     let home = crate::velum::home();
@@ -475,6 +484,65 @@ pub fn disable() -> Result<(), String> {
     let home = crate::velum::home();
     let _ = std::fs::remove_file(home.join("extension.enabled"));
     crate::velum::ensure_running()
+}
+
+// ---- 断网保护（docs/protect.md）----
+
+/// 已同步到 VPN 配置的断网保护；None 表示还没核对过（App 刚启动、隧道刚重新启动）。
+static LOCKDOWN: Mutex<Option<bool>> = Mutex::new(None);
+
+/// VPN 配置里该有的断网保护：设置开着且 TUN 开着。隧道常驻（TUN 关着时也连着，只带系统代理），
+/// 这时打开 includeAllNetworks 会把所有流量引进一个不收包的隧道，所以跟 TUN 一起开关。
+pub fn lockdown_wanted(status: &serde_json::Value) -> bool {
+    status["protect"]["lockdown"].as_bool().unwrap_or(false) && status["want_tun"].as_bool().unwrap_or(false)
+}
+
+/// 状态轮询时调用：使用网络扩展时，把断网保护同步到 VPN 配置。只在变化时读写系统配置。
+pub fn sync_protect(status: &serde_json::Value) {
+    if BUSY.load(std::sync::atomic::Ordering::SeqCst) || !enabled() {
+        return;
+    }
+    let want = lockdown_wanted(status);
+    if LOCKDOWN.lock().is_ok_and(|a| *a == Some(want)) {
+        return;
+    }
+    let r = set_lockdown(want);
+    if let Err(e) = &r {
+        // 不反复重试（每次都要读写系统配置、可能重启隧道）：设置再变化或隧道重新启动时再试
+        eprintln!("[netext] 同步断网保护失败：{e}");
+    }
+    if let Ok(mut a) = LOCKDOWN.lock() {
+        *a = Some(want);
+    }
+}
+
+/// 断网保护开启时由系统兜底：includeAllNetworks 让隧道意外断开（扩展崩溃、被系统停止）时流量不回落到物理网卡，
+/// enforceRoutes 让其他路由（含局域网网段）也不能绕开隧道，excludeLocalNetworks 保留局域网直连（打印机、AirDrop 等）。
+/// 用户主动停止隧道（退出 App、关闭网络扩展）时系统照常放行。
+/// 这些属性在隧道连接时生效：隧道已连接且有变化时重新启动隧道（核心随之重启，几秒内恢复）。
+fn set_lockdown(on: bool) -> Result<(), String> {
+    use objc2_network_extension::NEVPNProtocol;
+    let _busy = Busy::hold();
+    let Some(m) = load_manager(false)? else { return Ok(()) };
+    let p: Retained<NEVPNProtocol> = unsafe { m.protocolConfiguration() }.ok_or(t("没有 VPN 配置"))?;
+    let cur = unsafe { (p.includeAllNetworks(), p.enforceRoutes(), p.excludeLocalNetworks()) };
+    if cur == (on, on, on) {
+        return Ok(());
+    }
+    unsafe {
+        p.setIncludeAllNetworks(on);
+        p.setEnforceRoutes(on);
+        p.setExcludeLocalNetworks(on);
+        m.setProtocolConfiguration(Some(&p));
+    }
+    let connected = unsafe { m.connection().status() } == NEVPNStatus::Connected;
+    save_manager(&m)?;
+    eprintln!("[netext] 断网保护{}", if on { "已开启" } else { "已关闭" });
+    if connected {
+        stop_tunnel()?;
+        start_tunnel(false)?;
+    }
+    Ok(())
 }
 
 /// 正在切换核心（开关网络扩展、启停隧道）：界面连不上核心时显示「正在切换」而不是错误。

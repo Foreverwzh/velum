@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { Download, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { api, componentStatus, componentText, isWeb, isWindows, native, onUpdateProgress, type CliStatus, type HelperStatus, type NetextStatus, type Profile, type Status, type UpdateProgress } from "../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Download, Pencil, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+import { api, componentStatus, componentText, isWeb, isWindows, native, onUpdateProgress, type CliStatus, type HelperStatus, type NetextStatus, type Profile, type Protect, type Status, type UpdateProgress } from "../api";
 import { useAction } from "../hooks";
 import type { Refresh } from "../App";
 import { Button, cx, IconButton, KV, Notice, PageHeader, Panel, Row, Section, Switch, Tag, TextInput } from "../components/ui";
@@ -9,7 +9,8 @@ import { SubscriptionForm } from "../components/SubscriptionForm";
 import { installHelper } from "../components/TunToggle";
 import { languagePref, setLanguagePref, t, type LanguagePref } from "../i18n";
 
-export default function Settings({ status: s, refresh }: { status: Status; refresh: Refresh }) {
+/** focus 为要滚动到的分组（如概览页的「断网保护」标识跳过来时为 protect）。 */
+export default function Settings({ status: s, refresh, focus }: { status: Status; refresh: Refresh; focus?: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader title={t("设置")} />
@@ -17,6 +18,7 @@ export default function Settings({ status: s, refresh }: { status: Status; refre
         <div className="mx-auto flex max-w-[720px] flex-col gap-7 px-6 py-5 phone:px-4 phone:py-3">
           <Subscription status={s} refresh={refresh} />
           {!isWeb && <Components status={s} refresh={refresh} />}
+          <ProtectSection status={s} refresh={refresh} focus={focus === "protect"} />
           <RulesSection status={s} refresh={refresh} />
           <LanguageSection />
           <Section title={t("关于")}>
@@ -277,6 +279,70 @@ function Components({ status: s, refresh }: { status: Status; refresh: Refresh }
       </Panel>
       {error && <div className="mt-2"><Notice tone="err">{error}</Notice></div>}
     </Section>
+  );
+}
+
+const PROTECT_ITEMS: { key: keyof Protect; label: string; hint: string; tunOnly?: boolean }[] = [
+  {
+    key: "lockdown",
+    label: t("断网保护"),
+    hint: t("Velum 意外退出或崩溃时不放行直连，也不因网页认证、其他 VPN 自动暂停接管"),
+    tunOnly: true,
+  },
+  {
+    key: "ipv4_only",
+    label: t("只走 IPv4"),
+    hint: t("拒绝 IPv6 连接、DNS 不返回 IPv6 地址，应用回落到 IPv4，避免 IPv6 绕开代理"),
+  },
+  {
+    key: "block_quic",
+    label: t("阻断 QUIC"),
+    hint: t("拒绝 UDP 443，浏览器随即改用 TCP，走代理更稳定"),
+    tunOnly: true,
+  },
+];
+
+/** 防泄漏（docs/protect.md）：宁可断网，也不让流量绕开代理。 */
+function ProtectSection({ status: s, refresh, focus }: { status: Status; refresh: Refresh; focus: boolean }) {
+  const { busy, error, run } = useAction(refresh);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focus) ref.current?.scrollIntoView({ block: "start" });
+  }, [focus]);
+  const p = s.protect;
+  // 乐观显示：开关先显示为目标状态，生效后以状态为准
+  const [pending, setPending] = useState<Partial<Protect>>({});
+  const cur: Protect = { lockdown: false, ipv4_only: false, block_quic: false, ...p, ...pending };
+  const change = (key: keyof Protect, v: boolean) => {
+    if (!p) return;
+    setPending({ [key]: v });
+    void run(key, () => api.setProtect({ ...p, [key]: v })).finally(() => setPending({}));
+  };
+  return (
+    <div ref={ref} className="scroll-mt-4">
+      <Section title={t("防泄漏")}>
+        <Panel>
+          {PROTECT_ITEMS.map((it) => (
+            <Row key={it.key} hint={it.hint}
+              label={<span className="flex items-center gap-2">{it.label}{it.tunOnly && (
+                <span title={t("系统代理只能带走遵守代理设置的应用，这一项要开启 TUN 才能覆盖所有流量")}>
+                  <Tag tone={s.want_tun ? "neutral" : "warn"}>{s.want_tun ? t("TUN 模式生效") : t("仅 TUN 模式生效，TUN 未开启")}</Tag>
+                </span>
+              )}</span>}>
+              <Switch label={it.label} checked={cur[it.key]} disabled={!p} pending={busy === it.key} busy={!!busy}
+                onChange={(v) => change(it.key, v)} />
+            </Row>
+          ))}
+        </Panel>
+        {cur.lockdown && (
+          <div className="mt-2">
+            <Notice tone="warn" icon={ShieldAlert}>{t("Velum 意外退出时会断网，直到 Velum 恢复；连公共 Wi-Fi 登录页前需先关闭")}</Notice>
+          </div>
+        )}
+        {!p && <p className="mt-2 px-1 text-[12px] text-fg-3">{t("后台服务版本过旧，不支持这个功能：请先更新后台服务（概览页的提示，或设置 → 系统组件）")}</p>}
+        {error && <div className="mt-2"><Notice tone="err">{error}</Notice></div>}
+      </Section>
+    </div>
   );
 }
 

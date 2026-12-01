@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Building2, Gauge, Globe, Network, Split, TriangleAlert, Wifi, Wrench } from "lucide-react";
+import { ArrowRight, Building2, Gauge, Globe, Network, ShieldCheck, Split, TriangleAlert, Wifi, Wrench } from "lucide-react";
 import { isRejected } from "./Connections";
 import { api, isWindows, staleDaemon, subscribeConnections, type Connection, type RepairStep, type RouteMode, type Status } from "../api";
 import { health } from "../health";
@@ -51,7 +51,7 @@ export default function Overview({ status: s, refresh, go }: { status: Status; r
           {hasSub && <ModeRow status={s} refresh={refresh} go={go} />}
         </Panel>
 
-        <NetworkLine status={s} />
+        <NetworkLine status={s} go={go} />
 
         {!hasSub ? (
           <Section title={t("添加订阅")}>
@@ -112,9 +112,17 @@ function ModeRow({ status: s, refresh, go }: { status: Status; refresh: Refresh;
   );
 }
 
-function NetworkLine({ status: s }: { status: Status }) {
+function NetworkLine({ status: s, go }: { status: Status; go: Go }) {
   const n = s.network;
-  if (!n) return null;
+  // 断网保护开着时总是标出来：Velum 意外退出会断网，用户要知道是它（点击到设置里关闭）
+  const lockdown = s.protect?.lockdown && (
+    <button onClick={() => go("settings", "protect")} title={t("Velum 意外退出时会断网，直到 Velum 恢复；连公共 Wi-Fi 登录页前需先关闭")}
+      className="inline-flex items-center gap-1.5 rounded text-accent transition-colors hover:text-accent-strong">
+      <ShieldCheck className="size-3.5" strokeWidth={1.8} />
+      {t("断网保护")}
+    </button>
+  );
+  if (!n) return lockdown ? <div className="-mt-3 flex px-1 text-[12px]">{lockdown}</div> : null;
   const captive = { online: { t: t("网络正常"), tone: "text-fg-2" }, captive: { t: t("需要网页认证"), tone: "text-warn" }, offline: { t: t("网络不通"), tone: "text-err" } }[n.captive ?? ""] ?? { t: t("检测中"), tone: "text-fg-3" };
   const items: { icon: typeof Wifi; text: string; tone?: string; title?: string }[] = [
     { icon: Wifi, text: n.primary_interface || t("无主接口") },
@@ -132,6 +140,7 @@ function NetworkLine({ status: s }: { status: Status }) {
   ];
   return (
     <div className="-mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-[12px] text-fg-3">
+      {lockdown}
       {items.map((it, i) => (
         <span key={i} title={it.title} className={cx("inline-flex items-center gap-1.5", it.tone)}>
           <it.icon className="size-3.5" strokeWidth={1.8} />
