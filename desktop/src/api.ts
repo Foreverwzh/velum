@@ -13,8 +13,10 @@ export type SubInfo = W.Info;
 export type TUNStatus = W.TunStatus;
 /** 订阅列表中的一项（profiles.yaml）；active 为正在使用的订阅。 */
 export interface Profile extends Omit<W.ProfileStatus, "kind"> { kind: "url" | "file" }
-export interface Status extends Omit<W.Status, "profiles" | "update" | "tun"> {
+export interface Status extends Omit<W.Status, "profiles" | "update" | "tun" | "protect"> {
   profiles?: Profile[];
+  /** 防泄漏设置；旧版本的后台服务（如没随 App 更新的 Windows 服务）没有 */
+  protect?: Protect;
   tun?: TUNStatus;
   /** 最近一次检查新版本的结果；尚未检查过时为空。 */
   update?: UpdateStatus;
@@ -25,6 +27,22 @@ export type UpdateChannel = "stable" | "beta";
 export type RouteMode = "rule" | "global" | "direct";
 /** 自动更新进度（App 内）。 */
 export interface UpdateProgress { stage: "download" | "install" | "error"; downloaded: number; total?: number; error?: string }
+/** 防泄漏设置（status.protect、PUT /v1/protect）。 */
+export type Protect = W.Protect;
+/** 泄漏体检（POST /v1/checkup，docs/protect.md）里的一个出口：ipinfo.io 的结果。 */
+export interface CheckupGeo { ip: string; country?: string; region?: string; city?: string; org?: string; timezone?: string }
+export type CheckStatus = "pass" | "warn" | "fail" | "skip";
+/** 体检的一项：id 为 exit / proxy_exit / ipv6 / dns_leak / stun / timezone / lockdown（界面另加 webrtc）；title、detail 已按界面语言翻译。 */
+export interface CheckItem { id: string; status: CheckStatus; title: string; detail: string; data?: Record<string, unknown> }
+export interface Checkup {
+  /** 经系统默认路径（普通应用看到的）的出口；取不到为 null */
+  exit: CheckupGeo | null;
+  /** 绕开代理（绑定物理网卡）的出口，即本地网络的公网地址 */
+  direct: CheckupGeo | null;
+  checks: CheckItem[];
+  /** Unix 秒 */
+  finished_at: number;
+}
 export type Connection = W.Connection;
 export type WhyReport = W.WhyReport;
 export type WhyResponse = W.WhyResponse;
@@ -61,6 +79,10 @@ export const api = {
   /** 出站模式：规则分流 / 全局代理（经 GLOBAL 组）/ 全局直连。写入 config.yaml 的 rules.mode。 */
   setMode: (mode: RouteMode) => call<Status>("PUT", "/v1/rules/mode", { mode }),
   update: () => call<Status>("POST", "/v1/update"),
+  /** 防泄漏设置（整体替换）：断网保护 / 只走 IPv4 / 阻断 QUIC。 */
+  setProtect: (p: Protect) => call<Status>("PUT", "/v1/protect", p),
+  /** 泄漏体检：约 10–20 秒（App 里 POST 的超时是 180 秒，见 velum.rs 的 call）。 */
+  checkup: () => call<Checkup>("POST", "/v1/checkup"),
   /** 运行时切换开关（不写入 config.yaml）：on / off / config（回到配置文件的设置）。两个开关相互独立。 */
   setSwitch: (which: "system_proxy" | "tun", value: "on" | "off" | "config") => call<Status>("POST", "/v1/switches", { [which]: value }),
   why: (target: string, opts: { resolved?: string[]; process?: string; network?: string; no_resolve?: boolean } = {}) =>

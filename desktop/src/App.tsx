@@ -187,7 +187,7 @@ export default function App() {
             diagnose: <Diagnose key={arg} refresh={refresh} initialTarget={arg} />,
             overlay: <Overlay status={status} refresh={refresh} />,
             warnings: <Warnings />,
-            settings: <Settings status={status} refresh={refresh} />,
+            settings: <Settings status={status} refresh={refresh} focus={arg} />,
           }[page]
         )}
       </main>

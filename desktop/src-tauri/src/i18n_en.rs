@@ -87,6 +87,7 @@ pub fn lookup(src: &str) -> Option<&'static str> {
         "全局代理" => "Global",
         "全局直连" => "Direct",
         "设置为系统代理" => "Set as system proxy",
+        "断网保护" => "Kill switch",
         "读取 VPN 配置超时" => "Reading the VPN configuration timed out",
         "读取用户 PATH 失败（{0}）" => "Could not read the user PATH ({0})",
         "退出 Velum" => "Quit Velum",

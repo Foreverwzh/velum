@@ -208,6 +208,16 @@ export interface DomainFirstRequest {
   enabled: boolean;
 }
 
+/** PUT /v1/protect：防泄漏设置（整体替换；没写的项为 false） */
+export interface Protect {
+  /** 断网保护：Velum 意外退出时不放行直连，不因 Captive Portal / 其他 VPN 自动暂停接管 */
+  lockdown: boolean;
+  /** 只走 IPv4 */
+  ipv4_only: boolean;
+  /** 阻断 QUIC（UDP 443） */
+  block_quic: boolean;
+}
+
 /** PUT /v1/rules/mode */
 export interface RouteModeRequest {
   /** rule / global / direct */
@@ -231,6 +241,8 @@ export interface Status {
   domain_first?: boolean;
   /** 出站模式：rule / global / direct（mode 字段是接管方式，不是这个） */
   route_mode: string;
+  /** 防泄漏设置 */
+  protect: Protect;
   tun_engine?: string;
   /** 网页界面实际监听的地址；没有启动时 web_error 是原因 */
   web_listen?: string;

@@ -3,12 +3,13 @@ import { ArrowRightLeft, Check, Globe2, ListPlus, ListTree, Route, ScanSearch, S
 import { api, errText, human, srcText, type Connection, type Source, type WhyResponse } from "../api";
 import type { Refresh } from "../App";
 import { RuleDialog } from "../components/RuleDialog";
+import { LeakCheckup } from "../components/Checkup";
 import { Button, Chain, Empty, Notice, Panel, Section, Tag, chainSteps } from "../components/ui";
 import { t } from "../i18n";
 
 const examples = ["https://www.google.com/", "claude.ai", "github.com"];
 
-/** 诊断：逐步推演一个地址会怎么走（系统代理 → DNS → 规则 → 出站），并对照实际连接。 */
+/** 诊断：逐步推演一个地址会怎么走（系统代理 → DNS → 规则 → 出站），并对照实际连接；下方是泄漏体检。 */
 export default function Diagnose({ initialTarget, refresh }: { initialTarget?: string; refresh: Refresh }) {
   const [target, setTarget] = useState(initialTarget ?? "");
   const [res, setRes] = useState<WhyResponse>();
@@ -109,6 +110,7 @@ export default function Diagnose({ initialTarget, refresh }: { initialTarget?: s
               </Section>
             </div>
           )}
+          <div className="mt-7"><LeakCheckup /></div>
         </div>
       </div>
       {rule && r && <RuleDialog initial={r.target.domain ?? r.target.ip} refresh={refresh} onSaved={() => void run()} onClose={() => setRule(false)} />}
