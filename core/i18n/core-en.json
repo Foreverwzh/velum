@@ -266,6 +266,8 @@
  "出站 %s 拒绝连接": "Outbound %s refused the connection",
  "出站模式  %s（%s）\n": "Mode      %s (%s)\n",
  "出站模式  %s（vlu mode rule 恢复规则分流）\n": "Mode      %s (vlu mode rule to go back to rule-based routing)\n",
+ "出站模式：全局代理（全部经 GLOBAL）": "Outbound mode: global proxy (everything via GLOBAL)",
+ "出站模式：全局直连": "Outbound mode: direct (everything connects directly)",
  "列出 ip rule：%w": "List ip rules: %w",
  "列出 nftables 表：%w": "List nftables tables: %w",
  "列出全部未命中的规则": "List all rules that did not match",
