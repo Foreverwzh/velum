@@ -1,6 +1,6 @@
 # 预编译的 Android 核心（私有仓库 Foreverwzh/velum-engine 的 GitHub Release android-v<version>）。
 # 由 velum-engine 的 scripts/release-android.sh 发布并打印 version、sha256；scripts/core.sh 下载时校验 sha256。
 repo=Foreverwzh/velum-engine
-version=0.1.5
-sha256=c5caa65a90dd6752c926abfa72605ce6f326b468cdb47fdab45cef37eaaf024c
+version=0.1.6
+sha256=53756a9dd6eeb4a06709dd40e0b70fd47c62db821ab6ee13aab3117cec1ff278
 notices_sha256=4b35b2616dcd6abbef48ada7495726116319694892ec0985172f992af0497839
