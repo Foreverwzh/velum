@@ -55,7 +55,7 @@ case "$what" in
       esac
       case "$triple" in
         *-windows-*)
-          cp "$src/target/$triple/release/velumd.exe" "$src/target/$triple/release/vlu.exe" "$src/third_party/wintun/wintun.dll" "$out/"
+          cp "$src/target/$triple/release/vel_ts.dll" "$src/target/$triple/release/velumd.exe" "$src/target/$triple/release/vlu.exe" "$src/third_party/wintun/wintun.dll" "$out/"
           cp "$src/third_party/wintun/LICENSE.txt" "$out/wintun-LICENSE.txt"
           ;;
         *) cp "$src/target/$triple/release/velumd" "$src/target/$triple/release/vlu" "$out/" ;;
@@ -69,7 +69,7 @@ case "$what" in
       rm -rf "$tmp" && mkdir -p "$tmp"
       tar -xzf "$f" -C "$tmp"
       case "$triple" in
-        *-windows-*) cp "$tmp"/*/velumd.exe "$tmp"/*/vlu.exe "$tmp"/*/wintun.dll "$tmp"/*/wintun-LICENSE.txt "$out/" ;;
+        *-windows-*) cp "$tmp"/*/vel_ts.dll "$tmp"/*/velumd.exe "$tmp"/*/vlu.exe "$tmp"/*/wintun.dll "$tmp"/*/wintun-LICENSE.txt "$out/" ;;
         *) cp "$tmp"/*/velumd "$tmp"/*/vlu "$out/" ;;
       esac
       # macOS 的发布包里有 velum-helper（desktop-v0.2.0 起）

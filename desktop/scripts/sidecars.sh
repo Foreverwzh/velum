@@ -21,9 +21,9 @@ sh "$root/desktop/scripts/engine.sh" core "$triple" "$rs"
 for b in $bins; do
   cp "$rs/$b$ext" "$root/desktop/src-tauri/binaries/$b-$triple$ext"
 done
-# Windows：TUN 驱动 wintun.dll 与它的许可证（安装到 velumd.exe 旁边，见 tauri.windows.conf.json）
+# Windows：TUN 驱动 wintun.dll、Tailscale 动态库 vel_ts.dll 与许可证（安装到 velumd.exe 旁边，见 tauri.windows.conf.json）
 if [ "$os" = windows ]; then
-  cp "$rs/wintun.dll" "$rs/wintun-LICENSE.txt" "$root/desktop/src-tauri/binaries/"
+  cp "$rs/vel_ts.dll" "$rs/wintun.dll" "$rs/wintun-LICENSE.txt" "$root/desktop/src-tauri/binaries/"
 fi
 res="$root/desktop/src-tauri/core-res"
 mkdir -p "$res"
