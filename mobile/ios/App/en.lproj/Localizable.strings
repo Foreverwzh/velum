@@ -246,3 +246,8 @@
 "公网候选 %@，与出口相同" = "Public candidates %@, same as the exit";
 "公网候选 %@；没有取到出口 IP，无法比较" = "Public candidates %@; couldn't get the exit IP to compare";
 "网页可经 WebRTC 看到 %@，与出口不同" = "Web pages can see %@ via WebRTC, which differs from the exit";
+"不启用" = "Off";
+"增强 APNs 代理（实验）" = "APNs proxy (experimental)";
+"不可用 · %@" = "Unavailable · %@";
+"断开后选择策略组，再从 Velum 连接。所有 App 的 Apple 推送将优先使用该组，请确认组内节点。开启后系统会接管更多流量，隧道意外断开可能中断联网。" = "Disconnect, select a group, then reconnect from Velum. Check the selected node. Apple push notifications for all apps will prefer this group. The tunnel will handle more traffic and an unexpected disconnect may interrupt internet access.";
+"APNs 策略组不可用，请在设置中重新选择或关闭增强 APNs 代理。" = "The APNs group is unavailable. Select another group in Settings or turn off the APNs proxy.";

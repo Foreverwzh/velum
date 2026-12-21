@@ -121,12 +121,13 @@ final class TunnelController: NSObject, @unchecked Sendable {
     }
 
     /// 第一次保存配置时系统会询问是否允许添加 VPN。
-    private func prepared() throws -> NETunnelProviderManager {
+    private func prepared(apns: String) throws -> NETunnelProviderManager {
         let m = current() ?? NETunnelProviderManager()
-        let on = lockdown ?? (m.protocolConfiguration?.includeAllNetworks ?? false)
+        let on = lockdown ?? (m.protocolConfiguration?.enforceRoutes ?? false)
         let proto = NETunnelProviderProtocol()
         proto.providerBundleIdentifier = Self.tunnelBundleID
         proto.serverAddress = "Velum"
+        proto.providerConfiguration = ["apnsGroup": apns]
         Self.apply(lockdown: on, to: proto)
         m.protocolConfiguration = proto
         m.localizedDescription = "Velum"
@@ -152,9 +153,11 @@ final class TunnelController: NSObject, @unchecked Sendable {
 
     /// 断网保护：所有流量（含系统忽略路由的）都进隧道，隧道意外断开时系统不放行直连；局域网（打印机、AirPlay）照常可用。
     private static func apply(lockdown on: Bool, to proto: NEVPNProtocol) {
-        proto.includeAllNetworks = on
+        let push = !VelumFiles.apnsGroup(proto).isEmpty
+        proto.includeAllNetworks = on || push
+        proto.excludeAPNs = !push
         proto.enforceRoutes = on
-        proto.excludeLocalNetworks = on
+        proto.excludeLocalNetworks = on || push
     }
 
     /// 断网保护改了：写进已保存的 VPN 配置（按需连接自动拉起时不经过 prepared，用的就是它）。
@@ -162,7 +165,7 @@ final class TunnelController: NSObject, @unchecked Sendable {
     func setLockdown(_ on: Bool) throws {
         lockdown = on
         guard let m = current(), let proto = m.protocolConfiguration else { return }
-        if proto.includeAllNetworks == on, proto.enforceRoutes == on, proto.excludeLocalNetworks == on { return }
+        if proto.enforceRoutes == on { return }
         Self.apply(lockdown: on, to: proto)
         m.protocolConfiguration = proto
         if let e = save(m) { throw Self.describe(e) }
@@ -186,16 +189,17 @@ final class TunnelController: NSObject, @unchecked Sendable {
     }
 
     /// 用 velum-engine 时，在 App 进程里把配置编译成路由文件（扩展只加载）。编译错误在这里报给用户。
-    private func compileVelum() throws {
+    private func compileVelum(apns: String) throws {
         guard let p = Self.velumPaths else { return }
-        try VelumFiles.ensureCompiled(p)
+        try VelumFiles.ensureCompiled(p, apns: apns)
     }
 
     func startTunnel() throws {
         lock.withLock { transitioning = true }
         defer { lock.withLock { transitioning = false; wasActive = true } }
-        try compileVelum()
-        let m = try prepared()
+        let apns = UserDefaults.standard.string(forKey: "apnsGroup") ?? ""
+        try compileVelum(apns: apns)
+        let m = try prepared(apns: apns)
         do {
             try m.connection.startVPNTunnel()
         } catch {
@@ -258,7 +262,7 @@ final class TunnelController: NSObject, @unchecked Sendable {
         }
         // 重新加载前先编译（velum-engine）：扩展收到 reload 时直接加载新的路由文件
         if let r = try? JSONSerialization.jsonObject(with: data) as? [String: Any], r["op"] as? String == "reload" {
-            try compileVelum()
+            try compileVelum(apns: current()?.protocolConfiguration.map(VelumFiles.apnsGroup) ?? "")
         }
         let sem = DispatchSemaphore(value: 0)
         var out: Data?

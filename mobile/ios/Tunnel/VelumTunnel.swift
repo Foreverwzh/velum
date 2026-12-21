@@ -84,13 +84,17 @@ final class VelumTunnel {
 
     private func startLocked(retried: Bool = false) throws {
         // App 平时已经编译好；App 升级后还没打开过等情况下这里兜底编译
-        guard try VelumFiles.ensureCompiled(paths) else { throw tunnelError(String(localized: "配置不是 velum-engine 的")) }
-        guard let provider, let fd = provider.tunFD() else { throw tunnelError(String(localized: "找不到 utun")) }
+        guard let provider else { throw tunnelError("没有 provider") }
+        let apns = VelumFiles.apnsGroup(provider.protocolConfiguration)
+        guard try VelumFiles.ensureCompiled(paths, apns: apns) else { throw tunnelError(String(localized: "配置不是 velum-engine 的")) }
+        guard let fd = provider.tunFD() else { throw tunnelError(String(localized: "找不到 utun")) }
+        let compiled = VelumFiles.Paths(dir: paths.dir, experimental: !apns.isEmpty)
         let config = try Data(contentsOf: paths.ir)
+        if !apns.isEmpty { note("APNs TCP 5223/443 → " + apns) }
         var msg = [CChar](repeating: 0, count: 512)
         let owned = dup(fd) // 引擎会关闭它拿到的 fd，系统持有的那个不受影响
         let h = config.withUnsafeBytes { c in
-            velum_engine_start_compiled(c.bindMemory(to: UInt8.self).baseAddress, c.count, paths.router.path, paths.rules.path,
+            velum_engine_start_compiled(c.bindMemory(to: UInt8.self).baseAddress, c.count, compiled.router.path, compiled.rules.path,
                                         paths.fakeIPCache.path, owned, &msg, msg.count)
         }
         guard let h else {
@@ -99,13 +103,13 @@ final class VelumTunnel {
             // 引擎升级后路由文件格式不兼容：重新编译一次再试
             if VelumFiles.isStaleRouter(m), !retried {
                 note("路由文件无效，重新编译：\(m)")
-                VelumFiles.invalidate(paths)
+                VelumFiles.invalidate(compiled)
                 return try startLocked(retried: true)
             }
             throw tunnelError(m)
         }
         engine = h
-        if let m = try? Data(contentsOf: paths.ruleMeta) {
+        if let m = try? VelumFiles.metadata(paths, apns: apns, config: config) {
             _ = m.withUnsafeBytes { velum_engine_set_meta(h, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
         }
         // 用户的选择：配置渲染之后的切换不在配置里（tunnelproto.SaveSelected）

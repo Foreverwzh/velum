@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("apnsGroup") private var apnsGroup = ""
     @State private var repairing = false
     @State private var steps: [RepairStep]?
 
@@ -46,6 +47,19 @@ struct SettingsView: View {
                     Text("规则")
                 } footer: {
                     Text("先匹配所有域名规则，都没命中才解析 DNS 并匹配 IP 规则，可以少查 DNS。排在前面的 IP 规则不再优先于后面的域名规则。")
+                }
+                Section {
+                    Picker("增强 APNs 代理（实验）", selection: $apnsGroup) {
+                        Text("不启用").tag("")
+                        let groups = model.status?.groups ?? []
+                        if !apnsGroup.isEmpty && !groups.contains(where: { $0.tag == apnsGroup }) {
+                            Text("不可用 · \(apnsGroup)").tag(apnsGroup)
+                        }
+                        ForEach(groups) { group in Text(group.tag).tag(group.tag) }
+                    }
+                    .disabled(protectBusy || model.status?.tunOn == true)
+                } footer: {
+                    Text("断开后选择策略组，再从 Velum 连接。所有 App 的 Apple 推送将优先使用该组，请确认组内节点。开启后系统会接管更多流量，隧道意外断开可能中断联网。")
                 }
                 Section {
                     Toggle(isOn: protectBinding(\.lockdown)) {
