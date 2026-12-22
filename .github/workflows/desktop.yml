@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -86,10 +86,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest # Apple 芯片
+          - os: macos-15 # Apple 芯片
             artifact: velum-macos-arm64
             arch: arm64
-          - os: macos-latest # Intel：在 Apple 芯片的机器上交叉编译（核心按目标下载；网络扩展本身是通用二进制）
+          - os: macos-15 # Intel：在 Apple 芯片的机器上交叉编译（核心按目标下载；网络扩展本身是通用二进制）
             artifact: velum-macos-x64
             arch: x64
             target: x86_64-apple-darwin
