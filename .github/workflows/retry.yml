@@ -10,7 +10,6 @@ on:
 permissions:
   actions: write
   checks: read
-  contents: read
 
 jobs:
   rerun:
@@ -24,12 +23,15 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           WORKFLOW: ${{ github.event.workflow_run.name }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          EVENT: ${{ github.event.workflow_run.event }}
         run: |
-          # 分支已有更新的提交：旧提交不用再检查，重跑还会按 concurrency 取消新提交的运行
+          # 同一分支已有更新的 desktop 运行：旧的不用再检查，重跑还会按 concurrency 取消新的。
+          # 看运行而不是提交：新提交没改到 desktop 时不会触发检查，旧的仍要重跑
           if [ "$WORKFLOW" = desktop ]; then
-            head=$(gh api "repos/$GH_REPO/commits/heads/$BRANCH" --jq .sha || true)
-            [ "$head" = "$SHA" ] || { echo "$BRANCH 已不在 ${SHA}，不重跑"; exit 0; }
+            latest=$(gh api -X GET "repos/$GH_REPO/actions/workflows/$WORKFLOW_ID/runs" \
+              -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 --jq '.workflow_runs[0].id')
+            [ "$latest" = "$RUN_ID" ] || { echo "$BRANCH 已有更新的运行 ${latest}，不重跑"; exit 0; }
           fi
           jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .id')
