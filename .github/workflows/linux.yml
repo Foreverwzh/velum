@@ -5,7 +5,7 @@ name: linux
 #（VELUM_ENGINE_TOKEN 只读那个仓库）。
 on:
   push:
-    branches: ["**"] # 只按分支触发；推送版本标签由 release.yml 调用
+    branches: ["**"]
     paths: ["core/**", "desktop/**", ".github/workflows/linux.yml"]
   workflow_dispatch:
     inputs:
@@ -22,8 +22,8 @@ on:
         required: false
 
 concurrency:
-  group: linux-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/') }}
+  group: linux-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.version }}
 
 jobs:
   package:

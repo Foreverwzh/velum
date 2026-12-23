@@ -2,7 +2,7 @@ name: mobile
 
 on:
   push:
-    branches: ["**"] # 只按分支触发；推送版本标签由 release.yml 调用
+    branches: ["**"]
     paths: ["mobile/**", "core/**", ".github/workflows/mobile.yml"]
   workflow_call: # release.yml 调用：打包发布产物
     inputs:
@@ -12,10 +12,10 @@ on:
   pull_request:
     paths: ["mobile/**", "core/**", ".github/workflows/mobile.yml"]
 
-# 同一分支推送新提交时取消旧的运行（避免连续推送时排队，挡住发布）；release.yml 调用时 ref 是版本标签，各自独立、不取消
+# 同一分支推送新提交时取消旧的运行（避免连续推送时排队，挡住发布）；release.yml 调用时 github.workflow 是 release，单独一组，不取消
 concurrency:
-  group: mobile-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/') }}
+  group: mobile-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.version }}
 
 jobs:
   android:

@@ -4,9 +4,9 @@ name: desktop
 # 每个系统只占一台机器、只排一轮队：GitHub 的 macOS 运行器紧张，job 排队 15 分钟分不到机器就会被取消（由 retry.yml 重跑）。
 on:
   push:
-    branches: ["**"] # 只按分支触发；推送版本标签由 release.yml 调用
+    branches: ["**"]
     paths: ["desktop/**", "core/**", "mise.toml", ".github/workflows/desktop.yml"]
-  schedule: # 保住 main 上的打包缓存：标签只能用 main 的缓存，7 天没用到就会被清掉，发布会变成冷编译
+  schedule: # 保住打包缓存：7 天没用到就会被清掉，发布会变成冷编译
     - cron: "17 19 * * 0,3" # 北京时间周一、周四 03:17
   workflow_dispatch: # 手动触发：打包安装包；填写版本号时按发布构建（含自动更新包），用于发布前验证
     inputs:
@@ -44,11 +44,11 @@ on:
   pull_request:
     paths: ["desktop/**", "core/**", "mise.toml", ".github/workflows/desktop.yml"]
 
-# 同一分支推送新提交时取消旧的运行（避免连续推送时排队，挡住发布）；release.yml 调用时 ref 是版本标签，各自独立、不取消。
-# 按触发方式分组：推送不会取消手动或定时的打包
+# 同一分支推送新提交时取消旧的运行（避免连续推送时排队，挡住发布）。
+# 按工作流与触发方式分组（release.yml 调用时 github.workflow 是 release）：推送不会取消发布、手动或定时的打包；有版本号的不取消
 concurrency:
-  group: desktop-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/') }}
+  group: desktop-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.version }}
 
 jobs:
   build:
@@ -77,7 +77,6 @@ jobs:
         with:
           workspaces: desktop/src-tauri
           key: ${{ env.PACKAGE == 'true' && 'package' || 'check' }}
-          save-if: ${{ !startsWith(github.ref, 'refs/tags/') }} # 标签存的缓存别的标签用不了，只占空间
       - run: bun install --frozen-lockfile
       - name: typecheck + build frontend
         run: bun run typecheck && bun run check:i18n && bun run build

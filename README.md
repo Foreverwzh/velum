@@ -64,7 +64,7 @@ cd desktop && mise install && bun install && bun tauri build
 cd mobile && sh scripts/core.sh && flutter build apk --release --split-per-abi
 ```
 
-推送 `v*` 标签时，CI 会构建 macOS、Windows、Android 的安装包和 Linux 的命令行压缩包、上传 iOS 到 TestFlight，并创建 Release（见 `.github/workflows/release.yml`）。
+发版：在 main 上运行 `gh workflow run release.yml`（预发布版本加 `-f beta=true`）。CI 会构建 macOS、Windows、Android 的安装包和 Linux 的命令行压缩包，预发布版本随后直接发布，正式版等待审批，批准后用同一批产物发布；发布时创建标签和 Release，再上传 iOS 到 TestFlight（见 `.github/workflows/release.yml`）。
 
 ## 文档
 
