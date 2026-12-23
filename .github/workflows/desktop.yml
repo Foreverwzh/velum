@@ -1,9 +1,13 @@
 name: desktop
 
+# 推送分支、PR：只检查。发布（release.yml）、手动触发、定时：检查通过后在同一个 job 里接着打包。
+# 每个系统只占一台机器、只排一轮队：GitHub 的 macOS 运行器紧张，job 排队 15 分钟分不到机器就会被取消（由 retry.yml 重跑）。
 on:
   push:
     branches: ["**"] # 只按分支触发；推送版本标签由 release.yml 调用
     paths: ["desktop/**", "core/**", "mise.toml", ".github/workflows/desktop.yml"]
+  schedule: # 保住 main 上的打包缓存：标签只能用 main 的缓存，7 天没用到就会被清掉，发布会变成冷编译
+    - cron: "17 19 * * 0,3" # 北京时间周一、周四 03:17
   workflow_dispatch: # 手动触发：打包安装包；填写版本号时按发布构建（含自动更新包），用于发布前验证
     inputs:
       version:
@@ -40,22 +44,31 @@ on:
   pull_request:
     paths: ["desktop/**", "core/**", "mise.toml", ".github/workflows/desktop.yml"]
 
-# 同一分支推送新提交时取消旧的运行（避免连续推送时排队，挡住发布）；release.yml 调用时 ref 是版本标签，各自独立、不取消
+# 同一分支推送新提交时取消旧的运行（避免连续推送时排队，挡住发布）；release.yml 调用时 ref 是版本标签，各自独立、不取消。
+# 按触发方式分组：推送不会取消手动或定时的打包
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/') }}
 
 jobs:
-  check:
+  build:
+    name: ${{ (inputs.version || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'package' || 'check' }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        include:
+          - os: macos-latest # arm64 与 x64 依次打包，x64 在 Apple 芯片上交叉编译
+            artifact: velum-macos
+          - os: windows-latest
+            artifact: velum-windows-x64
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: desktop
         shell: bash
+    env:
+      VELUM_VERSION: ${{ inputs.version }} # 仅发布（或手动触发时填写了版本号）时非空
+      PACKAGE: ${{ (inputs.version || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
       # 与本地一致：bun 版本由 mise.toml 固定
@@ -63,6 +76,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
+          key: ${{ env.PACKAGE == 'true' && 'package' || 'check' }}
+          save-if: ${{ !startsWith(github.ref, 'refs/tags/') }} # 标签存的缓存别的标签用不了，只占空间
       - run: bun install --frozen-lockfile
       - name: typecheck + build frontend
         run: bun run typecheck && bun run check:i18n && bun run build
@@ -76,47 +91,16 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo clippy -- -D warnings && cargo test --lib
 
-  # 打包安装包供测试机安装。只在推送到 main 或手动触发时运行，PR 不打包。
-  # macOS：配置了 Developer ID 证书（APPLE_*）时签名并公证，velum-helper 只接受同一团队签名的 velumd；否则 ad-hoc 签名。
-  # 签名构建且配置了描述文件（APPLE_PROFILE_*）时内置 NetworkExtension 系统扩展（docs/MN-PLAN.md、desktop/extension/build.sh）。
-  package:
-    if: github.event_name != 'pull_request'
-    needs: check
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest # Apple 芯片
-            artifact: velum-macos-arm64
-            arch: arm64
-          - os: macos-latest # Intel：在 Apple 芯片的机器上交叉编译（核心按目标下载；网络扩展本身是通用二进制）
-            artifact: velum-macos-x64
-            arch: x64
-            target: x86_64-apple-darwin
-          - os: windows-latest
-            artifact: velum-windows-x64
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: desktop
-        shell: bash
-    env:
-      VELUM_VERSION: ${{ inputs.version }} # 仅发布（或手动触发时填写了版本号）时非空
-      TARGET: ${{ matrix.target }} # 交叉编译的目标三元组；空为本机
-    steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop/src-tauri
-          key: ${{ matrix.artifact }}
-      - run: bun install --frozen-lockfile
+      # 以下只在打包时运行。
+      # macOS：配置了 Developer ID 证书（APPLE_*）时签名并公证，velum-helper 只接受同一团队签名的 velumd；否则 ad-hoc 签名。
+      # 签名构建且配置了描述文件（APPLE_PROFILE_*）时内置 NetworkExtension 系统扩展（docs/MN-PLAN.md、desktop/extension/build.sh）。
       - name: rust target
-        if: matrix.target
-        run: rustup target add ${{ matrix.target }}
+        if: env.PACKAGE == 'true' && runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin
       # beforeBuildCommand 会准备核心（sidecars）与前端。
       # 发布时写入版本号，并生成自动更新包（macOS .app.tar.gz、Windows setup.exe）及其签名（需要仓库 Secrets 中的更新签名私钥）
       - name: build
+        if: env.PACKAGE == 'true'
         env:
           GH_TOKEN: ${{ secrets.VELUM_ENGINE_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -134,8 +118,7 @@ jobs:
           PROFILE_TUNNEL: ${{ secrets.APPLE_PROFILE_TUNNEL }}
         run: |
           conf='{}'
-          # 交叉编译：Tauri 在 beforeBuildCommand 里设 TAURI_ENV_TARGET_TRIPLE，extension/build.sh 在 Tauri 之前跑，要先给它
-          if [ -n "$TARGET" ]; then export TAURI_ENV_TARGET_TRIPLE="$TARGET"; fi
+          extension=""
           if [ "$RUNNER_OS" = macOS ] && [ -n "$VELUM_VERSION" ] && [ -n "$SIGN_CERTIFICATE" ] && [ -n "$SIGN_IDENTITY" ]; then
             export APPLE_SIGNING_IDENTITY="$SIGN_IDENTITY"
             export VELUM_TEAM_ID=H3H5ULV8KR # 与签名证书的团队一致
@@ -156,8 +139,7 @@ jobs:
               printf '%s' "$PROFILE_HOST" | base64 --decode > "$RUNNER_TEMP/host.provisionprofile"
               printf '%s' "$PROFILE_TUNNEL" | base64 --decode > "$RUNNER_TEMP/tunnel.provisionprofile"
               brew install xcodegen
-              VELUM_PROFILE_HOST="$RUNNER_TEMP/host.provisionprofile" VELUM_PROFILE_TUNNEL="$RUNNER_TEMP/tunnel.provisionprofile" \
-                sh extension/build.sh
+              extension=1
               conf="$(cat src-tauri/tauri.ne.conf.json)"
             else
               export APPLE_CERTIFICATE="$SIGN_CERTIFICATE" APPLE_CERTIFICATE_PASSWORD="$SIGN_CERTIFICATE_PASSWORD"
@@ -166,21 +148,35 @@ jobs:
           if [ -n "$VELUM_VERSION" ]; then
             conf="$(printf '%s' "$conf" | jq -c --arg v "$VELUM_VERSION" '. * {version: $v, bundle: {createUpdaterArtifacts: true}}')"
           fi
-          bun tauri build --config "$conf" ${TARGET:+--target "$TARGET"}
+          # 参数：交叉编译的目标三元组，空为本机
+          build() {
+            if [ -n "$extension" ]; then
+              # 扩展与预先签名的 sidecar 按目标各构建一次。Tauri 只在 beforeBuildCommand 里设 TAURI_ENV_TARGET_TRIPLE，这里要自己给
+              TAURI_ENV_TARGET_TRIPLE="$1" \
+              VELUM_PROFILE_HOST="$RUNNER_TEMP/host.provisionprofile" VELUM_PROFILE_TUNNEL="$RUNNER_TEMP/tunnel.provisionprofile" \
+                sh extension/build.sh
+            fi
+            bun tauri build --config "$conf" ${1:+--target "$1"}
+          }
+          build ""
+          if [ "$RUNNER_OS" = macOS ]; then build x86_64-apple-darwin; fi
       # upload-artifact 打 zip 时会丢掉可执行权限：.app 先用 ditto 打包（保留权限与签名）
       - name: collect (macOS)
-        if: runner.os == 'macOS'
+        if: env.PACKAGE == 'true' && runner.os == 'macOS'
         run: |
           mkdir -p ../dist-pkg
-          b=src-tauri/target/${TARGET:+$TARGET/}release/bundle/macos
-          a=${{ matrix.arch }}
-          ditto -c -k --keepParent $b/Velum.app ../dist-pkg/Velum-${VELUM_VERSION:-dev}-macos-$a.zip
-          if [ -n "$VELUM_VERSION" ]; then
-            cp $b/Velum.app.tar.gz ../dist-pkg/Velum-$VELUM_VERSION-macos-$a.app.tar.gz
-            cp $b/Velum.app.tar.gz.sig ../dist-pkg/Velum-$VELUM_VERSION-macos-$a.app.tar.gz.sig
-          fi
+          collect() { # 架构 构建目录
+            b="src-tauri/target/$2/bundle/macos"
+            ditto -c -k --keepParent "$b/Velum.app" "../dist-pkg/Velum-${VELUM_VERSION:-dev}-macos-$1.zip"
+            if [ -n "$VELUM_VERSION" ]; then
+              cp "$b/Velum.app.tar.gz" "../dist-pkg/Velum-$VELUM_VERSION-macos-$1.app.tar.gz"
+              cp "$b/Velum.app.tar.gz.sig" "../dist-pkg/Velum-$VELUM_VERSION-macos-$1.app.tar.gz.sig"
+            fi
+          }
+          collect arm64 release
+          collect x64 x86_64-apple-darwin/release
       - name: collect (Windows)
-        if: runner.os == 'Windows'
+        if: env.PACKAGE == 'true' && runner.os == 'Windows'
         run: |
           mkdir -p ../dist-pkg
           cp src-tauri/target/release/bundle/nsis/*.exe ../dist-pkg/Velum-${VELUM_VERSION:-dev}-windows-x64-setup.exe
@@ -188,6 +184,7 @@ jobs:
             cp src-tauri/target/release/bundle/nsis/*.exe.sig ../dist-pkg/Velum-$VELUM_VERSION-windows-x64-setup.exe.sig
           fi
       - uses: actions/upload-artifact@v7
+        if: env.PACKAGE == 'true'
         with:
           name: ${{ matrix.artifact }}
           path: dist-pkg/*
