@@ -14,6 +14,10 @@ final class TunnelController: NSObject, @unchecked Sendable {
     /// 正在由核心主动启停：这期间的状态变化不是「被系统断开」。
     private var transitioning = false
     private var wasActive = false
+    private var checkedDisconnect = false
+    private let statusQueue = DispatchQueue(label: "velum.status")
+    private var statusObserver: NSObjectProtocol?
+    private var statusPending = false
     /// 隧道被系统断开时通知核心。
     private var revoked: (() -> Void)?
     var onRevoked: (() -> Void)? {
@@ -67,15 +71,35 @@ final class TunnelController: NSObject, @unchecked Sendable {
         monitor.start(queue: DispatchQueue(label: "velum.path"))
         // 通知在主线程发出，而 statusChanged 要等 NE 的回调（回调也在主线程）：必须转到后台且不等待。
         // 不能用 addObserver(queue:)：发送方会等观察者执行完，主线程照样被卡住。
-        let queue = DispatchQueue(label: "velum.status")
-        NotificationCenter.default.addObserver(forName: .NEVPNStatusDidChange, object: nil, queue: nil) { [weak self] _ in
-            queue.async { self?.statusChanged() }
+        statusObserver = NotificationCenter.default.addObserver(forName: .NEVPNStatusDidChange, object: nil, queue: nil) { [weak self] note in
+            guard let self, let connection = note.object as? NEVPNConnection,
+                  let m = lock.withLock({ self.manager }), m.connection === connection else { return }
+            scheduleStatusCheck()
+        }
+    }
+
+    deinit {
+        if let statusObserver { NotificationCenter.default.removeObserver(statusObserver) }
+    }
+
+    private func scheduleStatusCheck() {
+        let enqueue = lock.withLock {
+            guard !transitioning, !statusPending else { return false }
+            statusPending = true
+            return true
+        }
+        guard enqueue else { return }
+        statusQueue.async { [weak self] in
+            guard let self else { return }
+            lock.withLock { self.statusPending = false }
+            statusChanged()
         }
     }
 
     /// App 回到前台时调用：在后台期间隧道可能已被用户或系统断开。
     func reconcile() {
-        DispatchQueue.global().async { [self] in
+        statusQueue.async { [self] in
+            guard !lock.withLock({ transitioning }) else { return }
             // 旧版本建立的隧道还在运行、配置里没有按需连接：补上，不用重新连接
             if let m = reload(), m.connection.status == .connected, !m.isOnDemandEnabled {
                 let rule = NEOnDemandRuleConnect()
@@ -84,22 +108,46 @@ final class TunnelController: NSObject, @unchecked Sendable {
                 m.isOnDemandEnabled = true
                 _ = save(m)
             }
-            statusChanged()
+            statusChanged(fresh: true)
         }
     }
 
-    private func statusChanged() {
-        let active = tunnelActive()
-        // 隧道断了但按需连接还开着：是被系统结束，系统马上会拉起来，不算用户断开。
-        // 配置必须仍是启用的：别的 VPN 被启用时系统会把本配置的 isEnabled 置为 false，
-        // 按需连接标志虽然还在，却不会再生效，这时要当成被撤销，否则界面一直显示「已连接」。
-        if !active, lock.withLock({ wasActive }), let m = reload(), m.isEnabled, m.isOnDemandEnabled { return }
-        let notify = lock.withLock { () -> Bool in
-            defer { wasActive = active }
-            return wasActive && !active && !transitioning
+    private func statusChanged(fresh: Bool = false) {
+        guard let m = lock.withLock({ transitioning ? nil : manager }) else {
+            // 回到前台时配置可能已经被用户删除。
+            let removed = lock.withLock {
+                guard fresh, !transitioning, manager == nil, wasActive else { return false }
+                wasActive = false
+                return true
+            }
+            if removed { onRevoked?() }
+            return
         }
-        guard notify else { return }
-        onRevoked?()
+        switch m.connection.status {
+        case .connected, .reasserting:
+            lock.withLock {
+                guard !transitioning, manager === m else { return }
+                wasActive = true
+                checkedDisconnect = false
+            }
+        case .disconnected, .invalid:
+            // 加载配置也会产生状态通知。每次断开只读一次，按需重连期间保持在线。
+            let check = lock.withLock {
+                guard !transitioning, manager === m, wasActive, fresh || !checkedDisconnect else { return false }
+                checkedDisconnect = true
+                return true
+            }
+            guard check else { return }
+            let updated = fresh ? m : reload()
+            if let updated, updated.isEnabled, updated.isOnDemandEnabled { return }
+            let notify = lock.withLock {
+                guard !transitioning, manager === updated, wasActive, checkedDisconnect else { return false }
+                wasActive = false
+                return true
+            }
+            if notify { onRevoked?() }
+        default: break
+        }
     }
 
     // MARK: 配置
@@ -196,7 +244,15 @@ final class TunnelController: NSObject, @unchecked Sendable {
 
     func startTunnel() throws {
         lock.withLock { transitioning = true }
-        defer { lock.withLock { transitioning = false; wasActive = true } }
+        var connected = false
+        defer {
+            lock.withLock {
+                transitioning = false
+                wasActive = connected
+                checkedDisconnect = false
+            }
+            if connected { scheduleStatusCheck() }
+        }
         let apns = UserDefaults.standard.string(forKey: "apnsGroup") ?? ""
         try compileVelum(apns: apns)
         let m = try prepared(apns: apns)
@@ -209,7 +265,9 @@ final class TunnelController: NSObject, @unchecked Sendable {
         var left = false
         while Date() < deadline {
             switch m.connection.status {
-            case .connected: return
+            case .connected:
+                connected = true
+                return
             case .connecting, .reasserting: left = true
             case .disconnected, .invalid:
                 if left { throw lastError(m) ?? CoreError.message(String(localized: "隧道启动失败")) }
