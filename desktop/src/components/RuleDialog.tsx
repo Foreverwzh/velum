@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowRightLeft, Check, Cpu, MapPin, Route, X } from "lucide-react";
-import { api, errText, type OverlayEntry, type WhyResponse } from "../api";
+import { ArrowRightLeft, Ban, Check, Cpu, MapPin, Route, Waypoints, X } from "lucide-react";
+import { api, errText, type OverlayEntry, type Status, type WhyResponse } from "../api";
 import type { Refresh } from "../App";
-import { Button, Chain, IconButton, Notice, TextInput, chainSteps, cx } from "./ui";
+import { Button, Chain, IconButton, Notice, Select, TextInput, chainSteps, cx } from "./ui";
 import { t } from "../i18n";
 
 export type Scope = "suffix" | "exact" | "sub";
-export type RuleAction = "direct" | "host" | "bypass" | "process";
+export type RuleAction = "direct" | "route" | "reject" | "host" | "bypass" | "process";
 
 const scopeLabel: Record<Scope, string> = { suffix: t("含子域"), exact: t("仅此域名"), sub: t("仅子域") };
 
@@ -47,13 +47,16 @@ function domainValue(name: string, scope: Scope) {
 }
 
 /** 由界面选择生成 overlay 条目。 */
-function entriesFor(action: RuleAction, target: string, base: string, scope: Scope, ip: string, process?: string): OverlayEntry[] {
+function entriesFor(action: RuleAction, target: string, base: string, scope: Scope, ip: string, via: string, process?: string): OverlayEntry[] {
   const net = isNet(target);
   switch (action) {
     case "process":
       return [{ kind: "process", value: process!.split(/[\\/]/).pop()! }];
     case "host":
       return [{ kind: "host", value: target, ip: ip.trim() }];
+    case "route":
+    case "reject":
+      return [{ kind: "route", value: net ? target : domainValue(base, scope), target: action === "reject" ? "REJECT" : via }];
     case "bypass":
       // 系统代理豁免按系统语义：根域 + 子域需要同时写 x 和 *.x
       if (net) return [{ kind: "bypass", value: target }];
@@ -63,6 +66,15 @@ function entriesFor(action: RuleAction, target: string, base: string, scope: Sco
     default:
       return [net ? { kind: "cidr", value: target } : { kind: "domain", value: domainValue(base, scope) }];
   }
+}
+
+/** 可以指定的出口：策略组在前，其后是各组里的节点。 */
+function outlets(s?: Status): { groups: string[]; nodes: string[] } {
+  const groups = (s?.groups ?? []).map((g) => g.tag);
+  const seen = new Set([...groups, "DIRECT", "REJECT"]);
+  const nodes: string[] = [];
+  for (const g of s?.groups ?? []) for (const m of g.members) if (!seen.has(m)) { seen.add(m); nodes.push(m); }
+  return { groups, nodes };
 }
 
 /** 加入本地规则：从连接、诊断或本地覆盖页打开，写入 overlay 后立即重新推演给出新的走向。 */
@@ -77,11 +89,21 @@ export function RuleDialog({ initial = "", process, refresh, onClose, onSaved }:
   const [scope, setScope] = useState<Scope>("suffix");
   const [action, setAction] = useState<RuleAction>("direct");
   const [ip, setIp] = useState("");
+  const [via, setVia] = useState("");
+  const [status, setStatus] = useState<Status>();
+  const out = useMemo(() => outlets(status), [status]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const [done, setDone] = useState<{ entries: OverlayEntry[]; why?: WhyResponse }>();
   // 默认只覆盖目标域名本身（含子域），需要更大范围时再选父域
   useEffect(() => setBase(bases[0] ?? ""), [bases]);
+  useEffect(() => {
+    api.status().then((s) => {
+      setStatus(s);
+      const g = s.groups?.find((x) => x.type === "select") ?? s.groups?.[0];
+      if (g) setVia((v) => v || g.tag);
+    }).catch(() => undefined);
+  }, []);
   useEffect(() => {
     if (net && action === "host") setAction("direct");
   }, [net, action]);
@@ -92,13 +114,13 @@ export function RuleDialog({ initial = "", process, refresh, onClose, onSaved }:
   }, [onClose]);
 
   const domainOK = net || bases.length > 0;
-  const valid = action === "process" ? !!process : !!target && domainOK && (action !== "host" || /^[\da-f.:]+$/i.test(ip.trim()) && ip.trim() !== "");
+  const valid = action === "process" ? !!process : !!target && domainOK && (action !== "route" || !!via) && (action !== "host" || /^[\da-f.:]+$/i.test(ip.trim()) && ip.trim() !== "");
 
   const save = async () => {
     if (!valid) return;
     setBusy(true);
     setErr(undefined);
-    const entries = entriesFor(action, target, base || target, scope, ip, process);
+    const entries = entriesFor(action, target, base || target, scope, ip, via, process);
     try {
       for (const e of entries) await api.editOverlay("add", e);
       await refresh();
@@ -115,6 +137,8 @@ export function RuleDialog({ initial = "", process, refresh, onClose, onSaved }:
 
   const actions: { id: RuleAction; icon: typeof Route; title: string; hint: string; show: boolean }[] = [
     { id: "direct", icon: Route, title: t("直连"), hint: t("不经代理节点直接连接，并加入系统代理豁免；DNS 交给系统解析。适合公司内网、本地开发服务"), show: true },
+    { id: "route", icon: Waypoints, title: t("走代理"), hint: t("经指定的策略组或节点连接，不管订阅里怎么写"), show: out.groups.length > 0 },
+    { id: "reject", icon: Ban, title: t("拦截"), hint: t("拒绝连接"), show: true },
     { id: "host", icon: MapPin, title: t("固定解析到"), hint: t("无论 DNS 返回什么，都连到指定 IP 并直连（不修改 /etc/hosts）"), show: !net },
     { id: "bypass", icon: ArrowRightLeft, title: t("不经系统代理"), hint: t("浏览器等遵守系统代理的应用直接连接，请求不进入 Velum（规则与 hosts 覆盖对它们不再生效）"), show: true },
     { id: "process", icon: Cpu, title: t("这个进程直连"), hint: t("{0} 的所有连接都直连", process?.split(/[\\/]/).pop()), show: !!process },
@@ -189,6 +213,12 @@ export function RuleDialog({ initial = "", process, refresh, onClose, onSaved }:
                     <span className="min-w-0 flex-1">
                       <span className="block text-[12.5px] font-medium">{a.title}</span>
                       <span className="block text-[11.5px] text-fg-3">{a.hint}</span>
+                      {a.id === "route" && action === "route" && (
+                        <Select className="mt-2" value={via} onChange={(e) => setVia(e.target.value)} aria-label={t("策略组或节点")}>
+                          <optgroup label={t("策略组")}>{out.groups.map((g) => <option key={g} value={g}>{g}</option>)}</optgroup>
+                          {out.nodes.length > 0 && <optgroup label={t("节点")}>{out.nodes.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>}
+                        </Select>
+                      )}
                       {a.id === "host" && action === "host" && (
                         <TextInput className="mt-2" value={ip} onChange={(e) => setIp(e.target.value)} placeholder={t("IP 地址，如 127.0.0.1")} autoFocus />
                       )}
@@ -216,12 +246,22 @@ function scopeHint(base: string, scope: Scope) {
     : scope === "exact" ? t("只有 {0}，不含子域", base) : t("a.{0} 等子域，不含 {1} 本身", base, base);
 }
 
+/** 指定走向的目标：策略组、节点原样显示。 */
+export function targetText(v?: string): string {
+  return v === "REJECT" ? t("拦截") : v === "DIRECT" ? t("直连") : v ?? "";
+}
+
 /** 条目的可读形式（用于结果展示）。 */
 export function entryText(e: OverlayEntry): string {
   switch (e.kind) {
     case "domain": { const d = parseDomain(e.value); return t("直连  {0}（{1}）", d.name, scopeLabel[d.scope]); }
     case "cidr": return t("直连  {0}", e.value);
     case "host": return `${e.value} → ${e.ip}`;
+    case "route": {
+      const d = parseDomain(e.value);
+      const what = isNet(e.value) ? e.value : `${d.name}（${scopeLabel[d.scope]}）`;
+      return `${what} → ${targetText(e.target)}`;
+    }
     case "process": return t("直连  进程 {0}", e.value);
     default: return t("不经系统代理  {0}", e.value);
   }

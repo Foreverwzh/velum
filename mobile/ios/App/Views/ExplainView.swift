@@ -113,7 +113,7 @@ struct ExplainView: View {
         Section {
             Button("添加本地规则…", systemImage: "plus.circle") { showRule = true }
         } footer: {
-            Text("本地规则优先于订阅，比如让这个地址直连。")
+            Text("本地规则优先于订阅，可以让这个地址直连、走指定的策略组，或拦截。")
         }
     }
 
@@ -170,7 +170,7 @@ struct RuleTraceList: View {
     }
 }
 
-/// 添加本地规则。overlay 只支持直连和固定 IP，没有「走某个策略组」，所以这里也不提供。
+/// 添加本地规则：直连、走指定的策略组或节点、拦截、指定 IP。
 struct RuleSheet: View {
     var target: String
     var onDone: (OverlayEntry) -> Void
@@ -180,6 +180,7 @@ struct RuleSheet: View {
     @State private var base = ""
     @State private var scope = "suffix"
     @State private var ip = ""
+    @State private var via = ""
     @State private var saving = false
     @State private var error: String?
 
@@ -191,15 +192,26 @@ struct RuleSheet: View {
                 Section {
                     Picker("动作", selection: $action) {
                         Text("直连").tag("direct")
+                        if !model.groups.isEmpty { Text("走代理").tag("route") }
+                        Text("拦截").tag("reject")
                         if !isIP { Text("指定 IP").tag("host") }
                     }
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }
+                if action == "route" {
+                    Section {
+                        Picker("经", selection: $via) {
+                            Section("策略组") { ForEach(model.groups) { Text($0.tag).tag($0.tag) } }
+                            Section("节点") { ForEach(nodes, id: \.self) { Text($0).tag($0) } }
+                        }
+                        .pickerStyle(.navigationLink)
+                    }
+                }
                 if !isIP {
                     Section("范围") {
-                        if action == "direct" {
+                        if action != "host" {
                             Picker("域名", selection: $base) {
                                 ForEach(Fmt.parents(target), id: \.self) { Text($0).tag($0) }
                             }
@@ -235,30 +247,46 @@ struct RuleSheet: View {
                     }
                 }
             }
-            .onAppear { if base.isEmpty { base = Fmt.parents(target).last ?? target } }
+            .onAppear {
+                if base.isEmpty { base = Fmt.parents(target).last ?? target }
+                if via.isEmpty { via = model.primaryGroup?.tag ?? "" }
+            }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.68), .large]) // 要写入的内容不用上拉就能看到
     }
 
     private var entry: OverlayEntry {
+        let value = isIP ? target : ["suffix": "", "exact": "=", "sub": "."][scope]! + base
+        if action == "route" { return OverlayEntry(kind: "route", value: value, target: via) }
+        if action == "reject" { return OverlayEntry(kind: "route", value: value, target: "REJECT") }
         if isIP { return OverlayEntry(kind: "cidr", value: target) }
         if action == "host" { return OverlayEntry(kind: "host", value: target, ip: ip.trimmingCharacters(in: .whitespaces)) }
-        return OverlayEntry(kind: "domain", value: ["suffix": "", "exact": "=", "sub": "."][scope]! + base)
+        return OverlayEntry(kind: "domain", value: value)
+    }
+
+    /// 各策略组里的节点（去掉策略组自己和内置出口）。
+    private var nodes: [String] {
+        var seen = Set(model.groups.map(\.tag) + ["DIRECT", "REJECT"])
+        return model.groups.flatMap(\.members).filter { seen.insert($0).inserted }
     }
 
     private var summary: String {
-        if isIP { return String(localized: "\(target) 直连") }
         if action == "host" {
             let shown = ip.isEmpty ? "…" : ip
             return String(localized: "\(target) 解析为 \(shown)")
         }
         let what: String
-        switch scope {
+        switch isIP ? "ip" : scope {
+        case "ip": what = target
         case "exact": what = String(localized: "仅 \(base)")
         case "sub": what = String(localized: "\(base) 的子域")
         default: what = String(localized: "\(base) 及其子域")
         }
-        return String(localized: "\(what) 直连")
+        switch action {
+        case "route": return String(localized: "\(what) 经 \(via)")
+        case "reject": return String(localized: "拦截 \(what)")
+        default: return String(localized: "\(what) 直连")
+        }
     }
 
     private func save() async {

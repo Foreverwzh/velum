@@ -341,7 +341,7 @@ struct LocalRulesView: View {
             ForEach(items) { e in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(display(e)).font(.subheadline.monospaced())
-                    Text(ruleDetail(e)).font(.footnote).foregroundStyle(.secondary)
+                    Text(e.outcome).font(.footnote).foregroundStyle(.secondary)
                 }
                 .swipeActions {
                     Button("删除", role: .destructive) {
@@ -360,16 +360,10 @@ struct LocalRulesView: View {
         .task { await load() }
     }
 
-    private func ruleDetail(_ e: OverlayEntry) -> String {
-        guard e.kind == "host" else { return String(localized: "直连") }
-        let ip = e.ip ?? ""
-        return String(localized: "解析为 \(ip)")
-    }
-
     private func display(_ e: OverlayEntry) -> String {
         if e.value.hasPrefix("=") { return e.value.dropFirst() + String(localized: "（仅此域名）") }
         if e.value.hasPrefix(".") { return e.value.dropFirst() + String(localized: "（仅子域）") }
-        return e.kind == "domain" ? e.value + String(localized: "（含子域）") : e.value
+        return e.kind == "domain" || (e.kind == "route" && !e.value.contains("/") && !Fmt.isIP(e.value)) ? e.value + String(localized: "（含子域）") : e.value
     }
 
     private func load() async { items = (try? await model.core.overlayItems()) ?? [] }

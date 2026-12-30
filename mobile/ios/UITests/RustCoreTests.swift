@@ -102,6 +102,22 @@ final class RustCoreTests: XCTestCase {
         app.buttons["撤销"].tap()
         see(app, "经 日本 01 转发")
         shot("rust-rule-undone")
+        // 指定走向的规则：目标经 Rust 写进 overlay.yaml 再由引擎回答
+        app.buttons["添加本地规则…"].tap()
+        app.buttons["拦截"].tap()
+        see(app, "拦截 example.org 及其子域")
+        app.buttons["添加"].tap()
+        see(app, "被规则拦截")
+        app.buttons["撤销"].tap()
+        see(app, "经 日本 01 转发")
+        app.buttons["添加本地规则…"].tap()
+        app.buttons["走代理"].tap()
+        app.buttons["添加"].tap()
+        see(app, "本地规则已生效")
+        see(app, "经 日本 01 转发")
+        see(app, "overlay.yaml")
+        shot("rust-rule-route")
+        app.buttons["撤销"].tap()
     }
 
     /// 英文系统：核心返回的文字（修复步骤等）用 App 附带的英文表。

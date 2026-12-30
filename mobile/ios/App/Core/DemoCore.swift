@@ -168,11 +168,13 @@ final class DemoCore: VelumCore, @unchecked Sendable {
         var source = Source(kind: "subscription", file: "sub.yaml", line: nil, text: nil)
         let local = read { overlay.first { e in
             let v = e.value.trimmingCharacters(in: CharacterSet(charactersIn: "=."))
-            return e.kind == "domain" && (host == v || host.hasSuffix("." + v))
+            return ["domain", "route"].contains(e.kind) && (host == v || host.hasSuffix("." + v))
         } }
         if let local {
-            decided = (host, 0, "DOMAIN-SUFFIX,\(local.value),DIRECT", "DIRECT", ["DIRECT"])
-            source = Source(kind: "overlay", file: "overlay.yaml", line: 4, text: "direct: " + local.value)
+            let to = local.target ?? "DIRECT"
+            let chain = ["DIRECT", "REJECT"].contains(to) ? [to] : read { Self.path(s, to) }
+            decided = (host, 0, "DOMAIN-SUFFIX,\(local.value),\(to)", to, chain)
+            source = Source(kind: "overlay", file: "overlay.yaml", line: 4, text: (local.target ?? "direct") + ": " + local.value)
         }
         let d = decided ?? (host, 88, "MATCH,兜底", "兜底", read { Self.path(s, "兜底") })
         if local == nil { source.line = 120 + d.1; source.text = d.2 }
@@ -234,7 +236,7 @@ final class DemoCore: VelumCore, @unchecked Sendable {
     func editOverlay(add: Bool, entry: OverlayEntry) async throws -> Status {
         try await Task.sleep(for: .milliseconds(350))
         return read {
-            if add { overlay.append(entry) } else { overlay.removeAll { $0 == entry } }
+            if add { overlay.removeAll { $0.value == entry.value }; overlay.append(entry) } else { overlay.removeAll { $0 == entry } }
             return s
         }
     }

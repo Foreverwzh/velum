@@ -242,12 +242,24 @@ struct Warning: Codable, Hashable, Identifiable {
     var id: String { category + kind + reason + (subject ?? "") + source.location }
 }
 
-/// value 用 overlay 写法：x = 根域 + 子域，.x = 仅子域，=x = 仅此域名。iOS 上只有 domain、cidr、host。
+/// value 用 overlay 写法：x = 根域 + 子域，.x = 仅子域，=x = 仅此域名。iOS 上只有 domain、cidr、host、route。
+/// route 是域名或网段指定走向，target 为策略组、节点或 REJECT。
 struct OverlayEntry: Codable, Hashable, Identifiable {
     var kind: String
     var value: String
     var ip: String?
-    var id: String { kind + value + (ip ?? "") }
+    var target: String?
+    var id: String { kind + value + (ip ?? "") + (target ?? "") }
+
+    /// 走向的说明：直连、拦截、经某个策略组或节点、解析为某个地址。
+    var outcome: String {
+        switch (kind, target) {
+        case ("host", _): String(localized: "解析为 \(ip ?? "")")
+        case ("route", "REJECT"): String(localized: "拦截")
+        case ("route", let t?) where t != "DIRECT": String(localized: "经 \(t)")
+        default: String(localized: "直连")
+        }
+    }
 }
 
 struct RepairStep: Codable, Hashable, Identifiable {

@@ -1,8 +1,8 @@
 # 上架构建使用的预编译 velum-engine（私有仓库 Foreverwzh/velum-engine 的 GitHub Release ios-v<version>）。
 # 由 velum-engine 的 scripts/release-ios.sh 发布并打印这几行；scripts/engine.sh 下载时校验 sha256。
 repo=Foreverwzh/velum-engine
-version=0.3.14
-sha256=695a4c50aeb4e25d06b6c487c8ec0ae53a787f4440a96b2210caaa597cc12e3b
-core_sha256=c52cfcb2583bd12bf55a81c5474a86b7f258b4af7482de9904f0239981398d6e
-core_swift_sha256=3e6cf2544e92639b91b7853386b02f795a18394bffd11b167ac4dd3be242e490
+version=0.3.15
+sha256=65dc1ff3d212ba2cec188e4e09bdb313f287b82224f310f7ab4c602ac242c093
+core_sha256=09706f28c50a8f8bff921a97de391493c116d0df76ba394db814ce092cf5f31a
+core_swift_sha256=8e42fe82adbf62026a2f2fb1abbdddc7666aec67d7eb761277eaa26fb4116646
 notices_sha256=cfaab5c0f928be983af258413eaf0efa23226fb691559986b406b709cab7988f

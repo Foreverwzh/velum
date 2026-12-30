@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowRightLeft, Cpu, FileCode2, Globe2, List, MapPin, Network, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, Ban, Cpu, FileCode2, Globe2, List, MapPin, Network, Plus, Trash2, TriangleAlert, Waypoints } from "lucide-react";
 import { api, errText, type Connection, type OverlayEntry, type OverlayItems, type Status, type Warning } from "../api";
 import type { Refresh } from "../App";
 import { Button, Empty, IconButton, Notice, PageHeader, Panel, Section, Tag, cx, type Tone } from "../components/ui";
-import { RuleDialog, parseDomain } from "../components/RuleDialog";
+import { RuleDialog, isNet, parseDomain, targetText } from "../components/RuleDialog";
 import { t } from "../i18n";
 
 type Mode = "list" | "text";
@@ -146,6 +146,7 @@ const kindMeta: Record<OverlayEntry["kind"], { icon: typeof Globe2; action: stri
   cidr: { icon: Network, action: t("直连"), tone: "accent" },
   host: { icon: MapPin, action: "", tone: "info" },
   process: { icon: Cpu, action: t("直连"), tone: "accent" },
+  route: { icon: Waypoints, action: "", tone: "info" },
   bypass: { icon: ArrowRightLeft, action: t("不经系统代理"), tone: "neutral" },
 };
 const scopeText = { suffix: t("含子域"), exact: t("仅此域名"), sub: t("仅子域") };
@@ -158,17 +159,19 @@ function EntryRow({ entry: e, hits, warnings, busy, onRemove }: { entry: Overlay
     return () => clearTimeout(t);
   }, [confirm]);
   const meta = kindMeta[e.kind];
-  const d = e.kind === "domain" ? parseDomain(e.value) : undefined;
+  const reject = e.kind === "route" && e.target === "REJECT";
+  const Icon = reject ? Ban : meta.icon;
+  const d = e.kind === "domain" || (e.kind === "route" && !isNet(e.value)) ? parseDomain(e.value) : undefined;
   return (
     <div className="group border-b border-line px-3.5 py-2.5 last:border-0">
       <div className="flex items-center gap-3 phone:flex-wrap phone:gap-x-2 phone:gap-y-1">
-        <meta.icon className="size-4 shrink-0 text-fg-3" strokeWidth={1.8} />
+        <Icon className="size-4 shrink-0 text-fg-3" strokeWidth={1.8} />
         <div className="min-w-0 flex-1 phone:basis-[calc(100%-1.5rem)]">
           <span className="selectable font-mono text-[12.5px] phone:break-all">{d ? d.name : e.value}</span>
           {d && <span className="ml-2 text-[11.5px] text-fg-3">{scopeText[d.scope]}</span>}
           {e.kind === "process" && <span className="ml-2 text-[11.5px] text-fg-3">{t("进程")}</span>}
         </div>
-        <Tag tone={meta.tone}>{e.kind === "host" ? `→ ${e.ip}` : meta.action}</Tag>
+        <Tag tone={reject ? "err" : meta.tone} className="max-w-[220px]"><span className="truncate">{e.kind === "host" ? `→ ${e.ip}` : reject ? t("拦截") : e.kind === "route" ? `→ ${targetText(e.target)}` : meta.action}</span></Tag>
         <span className="min-min-w-[72px] whitespace-nowrap whitespace-nowrap text-right font-mono text-[11.5px] text-fg-3 tnum" title={hits === undefined ? t("豁免的请求不经过 Velum，无法统计") : t("最近 500 条连接中命中的次数")}>
           {hits === undefined ? "—" : hits ? t("{0} 次", hits) : t("未命中")}
         </span>

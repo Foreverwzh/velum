@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { ChevronRight, Loader2, Search, type LucideIcon } from "lucide-react";
 import { t } from "../i18n";
 
@@ -253,6 +253,13 @@ export function TextInput({ className, invalid, ...rest }: InputHTMLAttributes<H
         className,
       )}
     />
+  );
+}
+
+export function Select({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select {...rest}
+      className={cx("h-8 w-full rounded-md border border-line-strong bg-panel px-2 text-[12.5px] text-fg outline-none focus:border-accent", className)} />
   );
 }
 

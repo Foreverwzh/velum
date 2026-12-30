@@ -47,8 +47,8 @@ export type Connection = W.Connection;
 export type WhyReport = W.WhyReport;
 export type WhyResponse = W.WhyResponse;
 export interface Traffic extends W.Traffic {}
-/** overlay 条目。domain 的 value 用 overlay 写法：x = 根域 + 子域，.x = 仅子域，=x = 仅此域名。 */
-export type OverlayKind = "domain" | "cidr" | "host" | "process" | "bypass";
+/** overlay 条目。domain 的 value 用 overlay 写法：x = 根域 + 子域，.x = 仅子域，=x = 仅此域名；route 是域名或网段指定走向，目标在 target。 */
+export type OverlayKind = "domain" | "cidr" | "host" | "process" | "bypass" | "route";
 export interface OverlayEntry extends Omit<W.OverlayEntry, "kind"> { kind: OverlayKind }
 export interface OverlayItems extends Omit<W.OverlayItems, "entries"> { entries: OverlayEntry[] }
 

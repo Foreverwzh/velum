@@ -54,6 +54,8 @@ export interface OverlayEntry {
   kind: string;
   value: string;
   ip?: string;
+  /** route 的目标：策略组或节点名、DIRECT、REJECT */
+  target?: string;
   line?: number;
 }
 

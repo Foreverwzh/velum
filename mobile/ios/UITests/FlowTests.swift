@@ -114,6 +114,26 @@ final class FlowTests: XCTestCase {
         see(app, "direct: github.com")
     }
 
+    /// 本地规则：走指定的策略组、拦截；同一个域名后加的替换先加的。
+    func testLocalRuleRouteAndReject() {
+        let app = launch("protected")
+        ask(app, "baidu.com").typeText("\n")
+        see(app, "直连，不经过节点")
+        app.buttons["添加本地规则…"].tap()
+        app.buttons["走代理"].tap()
+        shot("flow-rule-route")
+        see(app, "baidu.com 及其子域 经 Proxy")
+        app.buttons["添加"].tap()
+        see(app, "本地规则已生效")
+        see(app, "经 🇭🇰 香港 02 转发")
+        app.buttons["添加本地规则…"].tap()
+        app.buttons["拦截"].tap()
+        see(app, "拦截 baidu.com 及其子域")
+        app.buttons["添加"].tap()
+        see(app, "被规则拦截")
+        shot("flow-rule-reject")
+    }
+
     /// 配置出错时，已经开着的隧道仍然能关掉，并且有去处理的入口。
     func testConfigErrorCanStillDisconnect() {
         let app = launch("error")

@@ -384,4 +384,8 @@ export const en = {
   "出现 IPv6 候选地址 {0}：网页可经 WebRTC 拿到你的 IPv6 地址": "IPv6 candidate address {0}: web pages can get your IPv6 address through WebRTC",
   "公网候选地址 {0} 与出口 {1} 不一致：网页可经 WebRTC 拿到真实地址": "Public candidate address {0} differs from the exit {1}: web pages can get your real address through WebRTC",
   "公网候选地址 {0}，与出口一致": "Public candidate address {0} matches the exit",
+  "走代理": "Use proxy",
+  "经指定的策略组或节点连接，不管订阅里怎么写": "Connect through the chosen group or node, whatever the subscription says",
+  "拒绝连接": "Refuse the connection",
+  "策略组或节点": "Group or node",
 };

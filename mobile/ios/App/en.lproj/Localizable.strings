@@ -86,7 +86,7 @@
 "未知" = "Unknown";
 "未连接" = "Not connected";
 "本地规则" = "Local rules";
-"本地规则优先于订阅，比如让这个地址直连。" = "Local rules take priority over the subscription, for example to make this address go direct.";
+"本地规则优先于订阅，可以让这个地址直连、走指定的策略组，或拦截。" = "Local rules take priority over the subscription: this address can go direct, use a chosen group, or be blocked.";
 "本地规则已生效" = "Local rule in effect";
 "来源" = "Source";
 "来自 %@" = "From %@";
@@ -251,3 +251,8 @@
 "不可用 · %@" = "Unavailable · %@";
 "断开后选择策略组，再从 Velum 连接。所有 App 的 Apple 推送将优先使用该组，请确认组内节点。开启后系统会接管更多流量，隧道意外断开可能中断联网。" = "Disconnect, select a group, then reconnect from Velum. Check the selected node. Apple push notifications for all apps will prefer this group. The tunnel will handle more traffic and an unexpected disconnect may interrupt internet access.";
 "APNs 策略组不可用，请在设置中重新选择或关闭增强 APNs 代理。" = "The APNs group is unavailable. Select another group in Settings or turn off the APNs proxy.";
+"走代理" = "Proxy";
+"经" = "Via";
+"经 %@" = "Via %@";
+"%@ 经 %@" = "%@ via %@";
+"拦截 %@" = "Block %@";

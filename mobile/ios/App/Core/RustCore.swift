@@ -92,12 +92,12 @@ final class RustCore: VelumCore, @unchecked Sendable {
     func why(target: String) async throws -> WhyResponse { Self.map(try await run { try $0.why(target) }) }
 
     func overlayItems() async throws -> [OverlayEntry] {
-        try await run { try $0.overlayItems() }.map { OverlayEntry(kind: $0.kind.rawValue, value: $0.value, ip: $0.ip) }
+        try await run { try $0.overlayItems() }.map { OverlayEntry(kind: $0.kind.rawValue, value: $0.value, ip: $0.ip, target: $0.target) }
     }
 
     func editOverlay(add: Bool, entry: OverlayEntry) async throws -> Status {
         guard let kind = VelumOverlayKind(rawValue: entry.kind) else { throw CoreError.message(String(localized: "未知类型 \(entry.kind)")) }
-        let e = VelumOverlayEntry(kind: kind, value: entry.value, ip: entry.ip, line: nil)
+        let e = VelumOverlayEntry(kind: kind, value: entry.value, ip: entry.ip, target: entry.target, line: nil)
         return Self.map(try await run { try $0.editOverlay(add: add, entry: e) })
     }
 
