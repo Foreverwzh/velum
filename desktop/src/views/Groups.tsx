@@ -80,6 +80,7 @@ export default function Groups({ status, refresh, focus }: { status: Status; ref
           group={current}
           className={open ? undefined : "phone:hidden"}
           onBack={() => setOpen(false)}
+          nodeInfo={status.node_info}
           hint={status.network?.hint}
           groups={groups}
           filter={keys.length && !hit(current.tag) ? hit : undefined}
@@ -95,8 +96,8 @@ export default function Groups({ status, refresh, focus }: { status: Status; ref
   );
 }
 
-function GroupDetail({ className, onBack, group: g, groups, hint, filter, byDelay, setByDelay, busy, error, onTest, onSelect }: {
-  className?: string; onBack: () => void; group: GroupStatus; groups: GroupStatus[]; hint?: { kind: string; ssid?: string }; filter?: (s: string) => boolean; byDelay: boolean; setByDelay: (v: boolean) => void;
+function GroupDetail({ className, onBack, group: g, groups, nodeInfo, hint, filter, byDelay, setByDelay, busy, error, onTest, onSelect }: {
+  className?: string; onBack: () => void; group: GroupStatus; groups: GroupStatus[]; nodeInfo?: Status["node_info"]; hint?: { kind: string; ssid?: string }; filter?: (s: string) => boolean; byDelay: boolean; setByDelay: (v: boolean) => void;
   busy?: string; error?: string; onTest: () => void; onSelect: (m: string) => void;
 }) {
   const manual = g.type === "select";
@@ -140,8 +141,9 @@ function GroupDetail({ className, onBack, group: g, groups, hint, filter, byDela
         {!members.length && <div className="px-3 py-6 text-center text-[12px] text-fg-3">{t("这个策略组里没有匹配的节点")}</div>}
         {members.map(({ m, leaf, nested, delay }) => {
           const on = m === g.selected;
+          const info = nodeInfo?.[m];
           return (
-            <button key={m} disabled={!manual || !!busy} onClick={() => !on && onSelect(m)}
+            <button key={m} title={info && [info.protocol, info.detail].filter(Boolean).join(" · ")} disabled={!manual || !!busy} onClick={() => !on && onSelect(m)}
               className={cx(
                 "group grid h-9 w-full grid-cols-[20px_1fr_auto] items-center gap-2 rounded-md px-3 text-left transition-colors phone:h-12",
                 on ? "bg-accent-soft" : manual && "hover:bg-hover",
@@ -151,6 +153,7 @@ function GroupDetail({ className, onBack, group: g, groups, hint, filter, byDela
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className={cx("truncate", on && "font-medium")}>{m}</span>
                 {nested && <span className="truncate text-[12px] text-fg-3">→ {leaf}</span>}
+                {info && <Tag className="text-fg-3">{info.protocol}</Tag>}
               </span>
               <Latency ms={delay} />
             </button>

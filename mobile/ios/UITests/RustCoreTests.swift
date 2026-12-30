@@ -118,6 +118,7 @@ final class RustCoreTests: XCTestCase {
         XCTAssertTrue(fix.waitForExistence(timeout: 5), "\(app.buttons.allElementsBoundByIndex.map(\.label))")
         fix.tap()
         see(app, "Fetch the subscription and rule sets again", timeout: 90)
+        app.swipeUp() // 后面几步在屏幕外，列表不会提前生成
         see(app, "Reach the internet", timeout: 60)
         see(app, "captive.apple.com, ", timeout: 30) // 经本地引擎实际访问到了
         shot("rust-english-repair")

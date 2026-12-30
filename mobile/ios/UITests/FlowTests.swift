@@ -75,6 +75,18 @@ final class FlowTests: XCTestCase {
         shot("flow-switched")
     }
 
+    /// 节点列表显示协议名。
+    func testMembersShowProtocol() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-scenario", "protected", "-push", "group:Proxy"]
+        app.launch()
+        see(app, "香港 01")
+        see(app, "VLESS")
+        see(app, "AnyTLS")
+        shot("flow-members")
+    }
+
     func testAddressAnswerAndLocalRule() {
         let app = launch("protected")
         let f = ask(app, "github.com")

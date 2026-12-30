@@ -38,7 +38,9 @@ final class DemoCore: VelumCore, @unchecked Sendable {
         let on = sc == .protected || sc == .captive || sc == .attention || sc == .paused || sc == .error
         return Status(version: "0.1.0-dev", running: sc != .error, tunOn: on && sc != .paused && sc != .error, wantTun: on, warnings: sc == .firstRun ? 0 : sc == .attention ? 2 : 0,
                       lastError: sc == .error ? "规则第 88 行引用了不存在的策略组 “流媒体2”：修改订阅或在本地规则中覆盖" : nil,
-                      groups: groups, subscription: sub,
+                      groups: groups,
+                      nodeInfo: Dictionary(uniqueKeysWithValues: nodes.enumerated().map { ($1, NodeInfo(protocol: ["VLESS", "AnyTLS", "SS", "Hysteria2"][$0 % 4])) }),
+                      subscription: sub,
                       profiles: sc == .firstRun ? [] : [
                         Profile(id: "a", name: "我的订阅", source: sub.source, kind: "url", active: true, fetchedAt: sub.fetchedAt, info: info),
                         Profile(id: "b", name: "备用", source: "https://example.org/backup", kind: "url", active: false, fetchedAt: .now.addingTimeInterval(-86400 * 3)),

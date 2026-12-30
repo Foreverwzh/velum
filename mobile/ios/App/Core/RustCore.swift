@@ -132,7 +132,9 @@ final class RustCore: VelumCore, @unchecked Sendable {
                       domainFirst: s.domainFirst, routeMode: s.routeMode,
                       protect: ProtectSettings(lockdown: s.protect.lockdown, ipv4Only: s.protect.ipv4Only, blockQuic: s.protect.blockQuic, remoteDns: s.protect.remoteDns),
                       warnings: Int(s.warnings), lastError: s.lastError,
-                      groups: groups, subscription: sub, profiles: profiles, network: nil)
+                      groups: groups,
+                      nodeInfo: s.nodeInfo.mapValues { NodeInfo(protocol: $0.protocol, detail: $0.detail) },
+                      subscription: sub, profiles: profiles, network: nil)
     }
 
     private static func map(_ s: VelumSourceRef) -> Source {

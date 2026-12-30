@@ -23,6 +23,14 @@ export interface GroupStatus {
   policy?: NetPolicy;
 }
 
+/** 节点的协议（给界面显示）。 */
+export interface NodeInfo {
+  /** 协议名，如 VLESS */
+  protocol: string;
+  /** 细节，如 Reality · Vision */
+  detail?: string;
+}
+
 export interface SelectRequest {
   group: string;
   member: string;
@@ -156,7 +164,7 @@ export interface HelperStatus {
   reachable: boolean;
   version: string;
   outdated?: boolean;
-  /** 能用，但已安装的与 App 自带的不是同一个（App 升级带来了新 helper，如断网保护）：建议更新 */
+  /** 能用，但已安装的 helper 比 velumd 带的旧（功能修订号低，新功能如断网保护不生效）：建议更新 */
   update_available?: boolean;
   error?: string;
 }
@@ -193,7 +201,7 @@ export interface Traffic {
   up_rate: number;
   down_rate: number;
   active: number;
-  /** 各进程（客户端）的速率；只有 macOS 有 */
+  /** 各进程（客户端）的速率；macOS / Linux / Windows 有 */
   clients?: Client[];
 }
 
@@ -239,6 +247,13 @@ export interface NetworkStatus {
   captive_detail?: string;
   /** 接管被暂停的原因（Captive Portal、让路给全局型 VPN） */
   paused?: string;
+  /** 本该暂停、但断网保护开着所以照常接管时的提示（如连上了需要网页认证的网络） */
+  notice?: string;
+}
+
+/** POST /v1/protect/release 的应答：解除的拦截（拒绝路由、拦截表）；没有在拦截时为空 */
+export interface ReleaseResult {
+  released: string[];
 }
 
 export interface Status {
@@ -279,6 +294,8 @@ export interface Status {
   warnings: number;
   last_error?: string;
   groups: GroupStatus[];
+  /** 节点 → 协议；策略组与 DIRECT 不在里面 */
+  node_info?: Record<string, NodeInfo>;
   /** 还没检查过新版本时为空 */
   update?: UpdateStatus;
 }

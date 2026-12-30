@@ -90,6 +90,26 @@ extension ChainStep {
     }
 }
 
+/// 节点的协议名；细节（Reality、Vision 等）由旁白读出。
+struct ProtocolLabel: View {
+    var node: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let i = model.status?.nodeInfo?[node] {
+            Text(i.protocol)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(.quaternary, in: .rect(cornerRadius: 4))
+                .accessibilityLabel([i.protocol, i.detail ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+        }
+    }
+}
+
 /// 延迟：数字和颜色同时表达；超时用文字。
 struct LatencyLabel: View {
     var ms: Int?

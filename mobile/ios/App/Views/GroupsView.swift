@@ -146,6 +146,7 @@ struct MembersView: View {
                     }
                 }
                 Spacer()
+                ProtocolLabel(node: m)
                 LatencyLabel(ms: m == "DIRECT" ? nil : model.delay(of: m))
             }
             .contentShape(Rectangle())

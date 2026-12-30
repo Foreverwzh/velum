@@ -33,6 +33,12 @@ struct GroupStatus: Codable, Hashable, Identifiable {
     var isSelectable: Bool { type == "select" }
 }
 
+/// 节点的协议，如 VLESS（细节如 Reality · Vision）。
+struct NodeInfo: Codable, Hashable {
+    var `protocol`: String
+    var detail: String?
+}
+
 struct NetworkStatus: Codable, Hashable {
     var primaryInterface: String?
     var captive: String?
@@ -82,6 +88,8 @@ struct Status: Codable, Hashable {
     var warnings: Int
     var lastError: String?
     var groups: [GroupStatus]?
+    /// 节点 → 协议；策略组与 DIRECT 不在里面
+    var nodeInfo: [String: NodeInfo]?
     var subscription: SubscriptionStatus
     var profiles: [Profile]?
     var network: NetworkStatus?

@@ -142,6 +142,7 @@ struct SearchView: View {
                 Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(.tint).opacity(g.selected == m ? 1 : 0)
                 Text(m == "DIRECT" ? String(localized: "直连") : m).foregroundStyle(.primary).lineLimit(2)
                 Spacer()
+                ProtocolLabel(node: m)
                 LatencyLabel(ms: m == "DIRECT" ? nil : model.delay(of: m))
             }
             .contentShape(Rectangle())
